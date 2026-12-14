@@ -6,7 +6,7 @@ import { audio } from "../shared/audio";
 // Minimal slice of the IFrame Player API we use (https://developers.google.com/youtube/iframe_api_reference).
 interface YTPlayer { pauseVideo(): void; destroy(): void }
 interface YTNamespace {
-  PlayerState?: { PLAYING: number };
+  PlayerState?: { PLAYING: number; PAUSED?: number; ENDED?: number };
   Player: new (el: HTMLElement, opts: {
     videoId: string;
     host: string;
@@ -23,6 +23,8 @@ declare global {
 const API_SRC = "https://www.youtube.com/iframe_api";
 const NOCOOKIE = "https://www.youtube-nocookie.com";
 const PLAYING = 1;
+const PAUSED = 2;
+const ENDED = 0;
 /** Embedding disabled by the owner (101) or blocked in embedded players (150). */
 const UNEMBEDDABLE = new Set([101, 150]);
 
@@ -70,6 +72,12 @@ export function YouTubePlayer({ videoId, start, onUnembeddable }: { videoId: str
         playerVars: { start: Math.max(0, Math.floor(start)), autoplay: 1, playsinline: 1, rel: 0 },
         events: {
           onStateChange: (e) => {
+            // Paused or finished: the episode may resume (M6).
+            if (e.data === (YT.PlayerState?.PAUSED ?? PAUSED) || e.data === (YT.PlayerState?.ENDED ?? ENDED)) {
+              release?.();
+              release = null;
+              return;
+            }
             if (e.data !== (YT.PlayerState?.PLAYING ?? PLAYING) || !player) return;
             const p = player;
             release?.();

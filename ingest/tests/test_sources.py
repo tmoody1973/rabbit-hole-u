@@ -279,7 +279,7 @@ def test_spotify_wait_times_out():
 FEED = """<?xml version="1.0"?><rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" version="2.0"><channel>
 <title>Show</title><itunes:author>Radio Milwaukee</itunes:author>
 <item><guid>g1</guid><title>New one</title><pubDate>Fri, 20 Nov 2026 12:00:00 -0000</pubDate><link>https://x/1</link>
-<description>&lt;p&gt;Hello &lt;b&gt;world&lt;/b&gt;&lt;/p&gt;</description><itunes:duration>33:11</itunes:duration></item>
+<description>&lt;p&gt;Hello &lt;b&gt;world&lt;/b&gt;&lt;/p&gt;</description><itunes:duration>33:11</itunes:duration><enclosure url="https://dts.podtrac.com/redirect.mp3/x/a.mp3" type="audio/mpeg" length="1"/></item>
 <item><guid>g0</guid><title>Old</title><pubDate>Fri, 20 Nov 2020 12:00:00 -0000</pubDate></item></channel></rss>"""
 
 
@@ -289,6 +289,7 @@ def test_podcast_feed_parse_filters_to_2026_and_strips_html():
     i = items[0]
     assert i["source"] == "own_podcast" and i["building"] == "station" and i["happened_at"] == "2026-11-20T12:00:00Z"
     assert i["summary"] == "Hello world" and i["meta"]["show"] == "This Bites" and i["meta"]["duration"] == "33:11"
+    assert i["meta"]["audio_url"] == "https://dts.podtrac.com/redirect.mp3/x/a.mp3"
 
 
 def test_podcast_rejects_feed_with_wrong_author():

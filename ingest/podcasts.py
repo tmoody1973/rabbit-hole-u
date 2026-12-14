@@ -32,6 +32,13 @@ def _plain(markup):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", markup))).strip()
 
 
+def _enclosure(it):
+    """The episode's direct audio file (RSS <enclosure>), or None; the station player plays it in the page (M3)."""
+    enc = it.find("enclosure")
+    url = (enc.get("url") or "").strip() if enc is not None else ""
+    return url if url.startswith("https://") else None
+
+
 def parse_feed(xml_text, slug, show):
     """-> (channel author, 2026 items)."""
     channel = ET.fromstring(xml_text).find("channel")
@@ -46,7 +53,7 @@ def parse_feed(xml_text, slug, show):
         items.append(common.make_item(
             SOURCE, f"{slug}:{_text(it, 'guid')}", "station", _text(it, "title"), _text(it, "link"), at,
             summary=_plain(_text(it, "description")),
-            meta={"show": show, "duration": _text(it, f"{ITUNES}duration") or None}))
+            meta={"show": show, "duration": _text(it, f"{ITUNES}duration") or None, "audio_url": _enclosure(it)}))
     return _text(channel, f"{ITUNES}author"), items
 
 

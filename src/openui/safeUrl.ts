@@ -1,7 +1,10 @@
 // Model-written URLs reach href, <img> and the audio controller; only https and (for media) known hosts get through.
 
-/** Apple's artwork and preview CDNs plus Spotify's image CDN. `*.x` matches any subdomain of x, not x itself. */
-export const MEDIA_HOSTS = ["*.mzstatic.com", "*.itunes.apple.com", "i.scdn.co", "*.scdn.co", "p.scdn.co"] as const;
+/**
+ * Apple's artwork and preview CDNs, Spotify's image CDN, and the podcast hosts This Bites episodes come from (the
+ * RSS enclosure is a podtrac redirect to PRX's dovetail CDN). `*.x` matches any subdomain of x, not x itself.
+ */
+export const MEDIA_HOSTS = ["*.mzstatic.com", "*.itunes.apple.com", "i.scdn.co", "*.scdn.co", "p.scdn.co", "dts.podtrac.com", "*.prxu.org"] as const;
 
 const hostOk = (host: string, hosts: readonly string[]) =>
   hosts.some((h) => (h.startsWith("*.") ? host.endsWith(h.slice(1)) : host === h));
