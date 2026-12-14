@@ -1,14 +1,23 @@
 @import "tailwindcss";
 @import "@heroui/styles";
 
-:root {
-  --paper: #fbf7ef;
-  --ink: #1f2a2e;
+@theme {
+  --color-paper: #fbf7ef;
+  --color-ink: #1f2a2e;
+  --color-brick: #b9583f;
+  --color-slate: #3f4f57;
+  --color-teal: #2f7f86;
+  --color-violet: #6b5bb5;
+  --color-red: #d9452b;
+  --color-green: #2e6b4f;
+  --color-gold: #e0a12b;
+  --font-heading: "Space Grotesk", system-ui, sans-serif;
+  --font-sans: Inter, system-ui, sans-serif;
 }
 
 body {
   margin: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: Inter, system-ui, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
 }
