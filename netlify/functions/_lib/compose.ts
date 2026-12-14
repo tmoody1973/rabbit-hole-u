@@ -2,7 +2,7 @@ import { AUTHOR, type Call } from "./ctx";
 import { checkCitations } from "./citations";
 import { examine, dropBlocks, type Evidence } from "./examiner";
 import { gateProse } from "./gate";
-import { collectItemIds, parsePage, serialize, type Node } from "./page";
+import { collectItemIds, dropAnswer, fixUrls, parsePage, serialize, type Node } from "./page";
 import type { Hit } from "./retrieve";
 import { specLibrary } from "../../../src/openui/spec";
 import type { BuildingId } from "../../../src/shared/types";
@@ -86,20 +86,29 @@ export async function compose(question: string, hits: Hit[], call: Call, feedbac
   throw new CitationRejected(unknown);
 }
 
-/** Compose, then have a second model check every block; one failing block is rewritten once, then dropped. */
-export async function composeChecked(question: string, hits: Hit[], call: Call): Promise<string> {
+/**
+ * Compose, then have a second model check every block and the answer sentence. A failure is rewritten once; what still
+ * fails is dropped (blocks) or removed (answer). Links are reset to the stored item urls. Null means the result no longer
+ * validates against the library, and the caller should use its template page.
+ */
+export async function composeChecked(question: string, hits: Hit[], call: Call): Promise<string | null> {
   const evidence = evidenceOf(hits);
   let page = await compose(question, hits, call);
   let exam = await examine(page.openui, evidence, call);
-  if (exam.failingIds.length > 0) {
-    const retry = await compose(
-      question, hits, call,
-      `A second examiner found facts that the sources do not support in the blocks citing: ${exam.failingIds.join(", ")}. Rewrite them to match the sources exactly, or leave them out.`,
-    );
-    page = retry;
+  if (exam.failingIds.length > 0 || exam.answerFails) {
+    const what = [
+      ...(exam.failingIds.length ? [`the blocks citing ${exam.failingIds.join(", ")}`] : []),
+      ...(exam.answerFails ? ["the answer sentence"] : []),
+    ].join(" and ");
+    page = await compose(question, hits, call, `A second examiner found facts in ${what} that the sources do not support. Rewrite them to match the sources exactly, or leave them out.`);
     exam = await examine(page.openui, evidence, call);
   }
-  return dropBlocks(page.openui, exam.failingIds);
+  let openui = dropBlocks(page.openui, exam.failingIds);
+  const root = parsePage(openui).root;
+  if (!root) return null;
+  const urls = new Map(hits.map((h) => [h.itemId, h.item.url]));
+  openui = serialize(fixUrls(exam.answerFails ? dropAnswer(root) : root, urls));
+  return parsePage(openui).problems.length === 0 ? openui : null;
 }
 
 export function pageFacts(openui: string): { title: string; answer: string | null; building: BuildingId | null; ids: string[] } {

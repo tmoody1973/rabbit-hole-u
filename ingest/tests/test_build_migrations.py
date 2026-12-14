@@ -35,7 +35,8 @@ def test_title_with_quote_and_backslash_lands_in_sql(tmp_path):
     [name] = bm.build(norm, derived, mig, now=NOW, log=lambda *_: None)
     sql = (mig / name / "migration.sql").read_text()
     assert "E'It''s a \\\\ trap'" in sql
-    assert sql.count("begin;") == 1 and sql.rstrip().endswith("commit;")
+    # Netlify's docs are silent on whether the runner wraps files in a transaction; match the schema migrations: none.
+    assert "begin;" not in sql and "commit;" not in sql
     assert "insert into campus_migrations (name, campus_id, items_added) values" in sql
 
 

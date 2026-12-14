@@ -85,14 +85,16 @@ export async function wrapped(db: Db, campusId: string): Promise<Wrapped> {
   };
 }
 
-const statusOf = (s: string | null): CampusPayload["status"] => (s === "ready" ? "ready" : s === "error" || s === "failed" ? "error" : "enrolling");
+// Only the states enroll.ts writes count as enrolling; anything else is a broken campus, not a pending one.
+const statusOf = (s: string | null): CampusPayload["status"] =>
+  s === "ready" ? "ready" : s === "enrolling" || s === "queued" ? "enrolling" : "error";
 
 /** The whole campus payload, or null when the id is neither "owner" nor an enrolled visitor. */
 export async function loadCampus(db: Db, id: string): Promise<CampusPayload | null> {
   let status: CampusPayload["status"] = "ready";
   if (id !== "owner") {
-    const [row] = await all(db, "select status from campuses where id = $1", [id]);
-    if (!row) return null;
+    const [row] = await all(db, "select status, coalesce(expires_at < now(), false) as dead from campuses where id = $1", [id]);
+    if (!row || row.status === "expired" || row.dead) return null; // an expired campus is gone, like an unknown one
     status = statusOf(row.status);
   }
   const p = [id];

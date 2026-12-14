@@ -47,10 +47,12 @@ def arr(xs):
     return "array[" + ", ".join(q(x) for x in xs) + "]::text[]" if xs else "'{}'::text[]"
 
 
-def insert(table, row, key=None):
-    """row maps column -> SQL literal. With key, an upsert on that column."""
+def insert(table, row, key=None, keep=False):
+    """row maps column -> SQL literal. With key, an upsert on that column; with keep too, an existing row wins."""
     sql = f"insert into {table} ({', '.join(row)}) values ({', '.join(row.values())})"
-    if key:
+    if key and keep:
+        sql += f" on conflict ({key}) do nothing"
+    elif key:
         sets = ", ".join(f"{c} = excluded.{c}" for c in row if c != key)
         sql += f" on conflict ({key}) do update set {sets}"
     return sql + ";"
@@ -119,7 +121,8 @@ def source_statements(source, items, passages, airplays, extra):
 
 def derived_statements(derived):
     stmts = []
-    for t in ("courses", "reading_lists", "pa_lines", "prose", "committee", "receipts"):
+    # receipts are not deleted: /api/ask books owner receipts at runtime and cached pages point at them
+    for t in ("courses", "reading_lists", "pa_lines", "prose", "committee"):
         stmts.append(f"delete from {t} where campus_id = {q(OWNER)};")
 
     for c in read_jsonl(derived / "courses.jsonl") or []:
@@ -160,7 +163,7 @@ def derived_statements(derived):
             "id": lit(n), "campus_id": q(r.get("campusId", OWNER)), "purpose": q(r["purpose"]),
             "provider": q(r["provider"]), "model": q(r["model"]), "tokens_in": lit(r["tokensIn"]),
             "tokens_out": lit(r["tokensOut"]), "ms": lit(r["ms"]), "cost_usd": lit(r["costUsd"]),
-        }, key="id"))
+        }, key="id", keep=True))
     if receipts:
         stmts.append("select setval(pg_get_serial_sequence('receipts', 'id'), (select max(id) from receipts));")
 
@@ -224,9 +227,9 @@ def write_source(mig, ts, source, stmts, digest, state, max_bytes):
         body = "\n".join([
             f"-- owner-data sha256={digest}",
             f"-- {label}: {len(part)} statements",
-            "begin;", *part,
+            *part,
             f"insert into campus_migrations (name, campus_id, items_added) values ({q(name)}, {q(OWNER)}, {added});",
-            "commit;", ""])
+            ""])
         d = mig / name
         d.mkdir()
         (d / "migration.sql").write_text(body)

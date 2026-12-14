@@ -20,7 +20,11 @@ export const normalize = (q: string) => q.toLowerCase().replace(/\s+/g, " ").tri
 const NOTHING = `root = TranscriptPage("Nothing on file", "Nothing on file for that one.", [])`;
 
 export interface AskDeps { db: Db; call?: Call }
-export type AskResult = { status: 200; body: AskResponse } | { status: 400 | 422 | 502 | 500; body: { message: string } };
+export type AskResult =
+  | { status: 200; body: AskResponse }
+  | { status: 400 | 404 | 409 | 422 | 429 | 500 | 502; body: { message: string; retryInSec?: number } };
+
+export const ASKS_PER_MINUTE = 20;
 
 export const toReceipt = (r: any): Receipt => ({
   via: "Netlify AI Gateway", provider: r.provider, model: r.model, tokensIn: r.tokens_in, tokensOut: r.tokens_out,
@@ -44,9 +48,16 @@ export async function ask(raw: unknown, deps: AskDeps): Promise<AskResult> {
   const normalized = normalize(question);
   const { db } = deps;
 
-  // Asked before? Serve the stored page, no model call.
+  if (campusId !== "owner") {
+    const { rows } = await db.query("select status, coalesce(expires_at < now(), false) as dead from campuses where id = $1", [campusId]);
+    const c = rows[0];
+    if (!c || c.status === "expired" || c.dead) return { status: 404, body: { message: "That campus isn't on file." } };
+    if (c.status !== "ready") return { status: 409, body: { message: "That campus is still enrolling. Try again in a minute." } };
+  }
+
+  // Asked before? Serve the stored page, no model call. "Nothing on file" is never served from cache: data may have arrived since.
   const { rows: hit } = await db.query(
-    `select id, openui from pages where campus_id = $1 and normalized = $2 and kind in ('answer','empty')
+    `select id, openui from pages where campus_id = $1 and normalized = $2 and kind = 'answer'
       order by created_at desc limit 1`,
     [campusId, normalized],
   );
@@ -64,6 +75,18 @@ export async function ask(raw: unknown, deps: AskDeps): Promise<AskResult> {
         building: f.building, receipts: rows.map(toReceipt), fromStacks: true,
       },
     };
+  }
+
+  // Uncached asks per campus per minute. Each one books a classify receipt, so receipts are the counter.
+  // ponytail: counted when a request finishes, so a simultaneous burst can overshoot a little; add a lock if that matters.
+  const { rows: rate } = await db.query(
+    `select count(*)::int n, ceil(extract(epoch from (min(created_at) + interval '60 seconds' - now())))::int wait
+       from receipts where campus_id = $1 and purpose = 'classify' and created_at > now() - interval '60 seconds'`,
+    [campusId],
+  );
+  if (rate[0].n >= ASKS_PER_MINUTE) {
+    const retryInSec = Math.max(1, rate[0].wait ?? 60);
+    return { status: 429, body: { message: "The station is taking a lot of requests. Try again shortly.", retryInSec } };
   }
 
   // Every model call lands here, so spend is recorded even when the request fails.
@@ -88,13 +111,19 @@ export async function ask(raw: unknown, deps: AskDeps): Promise<AskResult> {
       ({ openui, kind, spoken } = { openui: NOTHING, kind: "empty", spoken: "Nothing on file for that one." });
     } else {
       const top = await rerank(question, hits, { call });
-      const gated = await gateAnswer(await composeChecked(question, top, call), call);
-      openui = gated.openui;
-      spoken = gated.spoken;
-      kind = "answer";
-      const f = pageFacts(openui);
-      cited = f.ids;
-      building = f.building ?? mostCommonBuilding(top, cited);
+      const checked = await composeChecked(question, top, call);
+      if (checked === null) {
+        // What survived the examiner no longer validates: a template page beats a broken one.
+        ({ openui, kind, spoken } = { openui: NOTHING, kind: "empty", spoken: "Nothing on file for that one." });
+      } else {
+        const gated = await gateAnswer(checked, call);
+        openui = gated.openui;
+        spoken = gated.spoken;
+        kind = "answer";
+        const f = pageFacts(openui);
+        cited = f.ids;
+        building = f.building ?? mostCommonBuilding(top, cited);
+      }
     }
     pageId = `pg_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
     await db.query(
@@ -129,5 +158,6 @@ export default async (req: Request): Promise<Response> => {
   // db.ts calls getDatabase() on import, which throws outside Netlify, so load it only when serving.
   const { getDatabase } = await import("@netlify/database");
   const result = await ask(body, { db: getDatabase().pool });
-  return Response.json(result.body, { status: result.status });
+  const retry = "retryInSec" in result.body && result.body.retryInSec ? { "retry-after": String(result.body.retryInSec) } : undefined;
+  return Response.json(result.body, { status: result.status, headers: retry });
 };

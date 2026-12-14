@@ -151,6 +151,17 @@ describe("GET /api/campus", () => {
     expect(v?.wrapped.shows).toBe(0);
     expect(v?.colophon.costUsd).toBe(9);
   });
+
+  it("T10-1: an expired campus is a 404; an unknown status is an error, not enrolling", async () => {
+    await db.query("insert into campuses (id, username, status) values ('gone','g','expired')");
+    await db.query("insert into campuses (id, username, status, expires_at) values ('lapsed','l','ready', now() - interval '1 day')");
+    await db.query("insert into campuses (id, username, status) values ('weird','w','bogus')");
+    await db.query("insert into campuses (id, username, status, expires_at) values ('fresh','f','ready', now() + interval '1 day')");
+    expect(await campus("gone", { db })).toBeNull();
+    expect(await campus("lapsed", { db })).toBeNull();
+    expect((await campus("weird", { db }))?.status).toBe("error");
+    expect((await campus("fresh", { db }))?.status).toBe("ready");
+  });
 });
 
 describe("GET /api/page", () => {
