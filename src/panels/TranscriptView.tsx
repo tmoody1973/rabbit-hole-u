@@ -48,6 +48,7 @@ function Examiner({ seat }: { seat: CommitteeSeat }) {
       <p className="font-heading font-bold">Vote: {seat.vote}</p>
       <p className="rounded-lg border border-dashed border-slate/50 bg-white/60 px-3 py-2 font-mono text-xs text-slate">
         via Netlify AI Gateway · {seat.provider} · {seat.model}
+        {seat.receipt && ` · ${seat.receipt.tokensIn.toLocaleString("en-US")} in, ${seat.receipt.tokensOut.toLocaleString("en-US")} out · $${seat.receipt.costUsd.toFixed(4)}`}
       </p>
     </article>
   );
@@ -97,7 +98,7 @@ export function TranscriptView({ page, campus, campusId }: { page: PageResponse;
     }
   };
   const credits = campus.courses.reduce((t, c) => t + c.credits, 0);
-  const wins = trophyStats(campus.buildings.trophy_case.items).wins;
+  const wins = trophyStats(campus).wins;
   return (
     <div className="mx-auto grid max-w-4xl gap-6 px-4 py-8">
       <header className="flex flex-wrap items-center justify-between gap-3">

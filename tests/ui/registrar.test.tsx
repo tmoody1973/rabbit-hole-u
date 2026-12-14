@@ -11,7 +11,7 @@ import type { CampusPayload, PageResponse } from "../../src/shared/api";
 import type { CommitteeSeat, Item } from "../../src/shared/types";
 import { resetStore } from "../../src/state/store";
 
-const api = vi.hoisted(() => ({ ask: vi.fn(), getPage: vi.fn(), getCampus: vi.fn() }));
+const api = vi.hoisted(() => ({ ask: vi.fn(), askTranscript: vi.fn(), getPage: vi.fn(), getCampus: vi.fn() }));
 vi.mock("../../src/shared/api", async (orig) => ({ ...(await orig<typeof import("../../src/shared/api")>()), ...api }));
 const route = vi.hoisted(() => ({ openTranscript: vi.fn() }));
 vi.mock("../../src/state/route", async (orig) => ({ ...(await orig<typeof import("../../src/state/route")>()), ...route }));
@@ -44,7 +44,7 @@ const bld = (items: Item[]) => ({ count: items.length, latest: null, items, firs
 const repo = (n: number): Item => ({ ...entry(`r${n}`, `Repo ${n}`, "2026-02-01T00:00:00Z"), id: `github_repo:r${n}`, source: "github_repo", building: "workshop" });
 
 const seats: CommitteeSeat[] = [
-  { seat: "chair", provider: "anthropic", model: "claude-sonnet-5-5", report: "Chair report text.", vote: "magna cum laude" },
+  { seat: "chair", provider: "anthropic", model: "claude-sonnet-5-5", report: "Chair report text.", vote: "magna cum laude", receipt: { provider: "anthropic", model: "claude-sonnet-5-5", tokensIn: 1234, tokensOut: 567, costUsd: 0.0123 } },
   { seat: "craft", provider: "openai", model: "gpt-6.1-sol", report: "Craft report text.", vote: "summa cum laude" },
   { seat: "curiosity", provider: "gemini", model: "gemini-3.8-flash", report: "Curiosity report text.", vote: "magna cum laude" },
   { seat: "outside", provider: "openrouter", model: "deepseek/deepseek-v4-flash", report: "Outside report text.", vote: "cum laude" },
@@ -69,11 +69,12 @@ const campus = {
     ],
   },
   committee: seats,
+  placements: { winner: 3, finalist: 1, honorable: 1 },
   degree: { title: "Bachelor of Arts in Agents and Radio", citation: "Granted magna cum laude, with 2 courses." },
 } as unknown as CampusPayload;
 
 const page = (o: Partial<PageResponse> = {}): PageResponse => ({
-  id: "p1", kind: "answer", question: "Issue my official transcript",
+  id: "p1", kind: "transcript", campusId: "owner", campusName: "Tarik Moody", question: "Issue my official transcript",
   openui: `root = TranscriptPage("Transcript", "Two courses in 2026.", [])`, receipts: [
     { via: "Netlify AI Gateway", provider: "anthropic", model: "claude-sonnet-5-5", tokensIn: 100, tokensOut: 50, ms: 1500, costUsd: 0.0123, purpose: "page" },
   ], ...o,
@@ -97,8 +98,15 @@ describe("Trophy case (B4, U10)", () => {
     expect(PANELS.registrar).toBe(RegistrarPanel);
   });
 
-  it("counts entries, wins and finalist spots from the Devpost items", () => {
-    expect(trophyStats(entries)).toEqual({ entries: 6, wins: 3, finalists: 2 });
+  it("counts entries from the items and placements from the server", () => {
+    expect(trophyStats(campus)).toEqual({ entries: 6, wins: 3, placed: 2 });
+  });
+
+  it("hides the finalist tile when the server reports none (owner data: finalist 0)", () => {
+    render(<TrophyPanel data={{ ...campus, placements: { winner: 3, finalist: 0, honorable: 0 } }} onClose={() => {}} />);
+    expect(screen.getAllByRole("button")).toHaveLength(3); // two tiles plus Close
+    expect(screen.queryByRole("button", { name: /finalist/ })).toBeNull();
+    expect(screen.queryByText(/and launches/)).toBeNull();
   });
 
   it("shows every entry, wins lit and listed first with their prizes", () => {
@@ -106,7 +114,8 @@ describe("Trophy case (B4, U10)", () => {
     expect(screen.getByRole("heading", { name: "Trophy case" })).toBeTruthy();
     const cards = screen.getAllByRole("article");
     expect(cards).toHaveLength(6);
-    expect(within(cards[0]).getByText(/WINNER: Blog Post Award, Top 10 Honorable Mention Projects|WINNER: Design Award|WINNER: Finalist/)).toBeTruthy();
+    expect(cards[0]!.textContent).toMatch(/WINNER: (Blog Post Award, Top 10 Honorable Mention Projects|Design Award|Finalist)/);
+    expect(cards.map((c) => c.getAttribute("data-item-id")).slice(0, 3).sort()).toEqual(["devpost:blk", "devpost:fin", "devpost:split"]);
     expect(cards.slice(0, 3).every((c) => /WINNER/.test(c.textContent ?? ""))).toBe(true);
     expect(cards.slice(3).every((c) => /Entered/.test(c.textContent ?? ""))).toBe(true);
     expect(screen.getByText("BLK Exchange").closest("a")?.getAttribute("href")).toBe("https://devpost.com/software/blk");
@@ -126,7 +135,7 @@ describe("Trophy case (B4, U10)", () => {
     expect(tile(/wins/).getAttribute("aria-pressed")).toBe("true");
     expect(tile(/entries/).getAttribute("aria-pressed")).toBe("false");
     expect(screen.getAllByRole("article")).toHaveLength(3);
-    fireEvent.click(tile(/finalist spots/));
+    fireEvent.click(tile(/finalist or honorable mention/));
     expect(screen.getAllByRole("article")).toHaveLength(2);
     expect(screen.queryByText("Plain A")).toBeNull();
     fireEvent.click(tile(/entries/));
@@ -154,11 +163,12 @@ describe("Registrar (B5, N3)", () => {
   });
 
   it("Issue transcript asks the station and opens /t/<pageId>", async () => {
-    api.ask.mockResolvedValue({ data: { pageId: "p9", openui: "", spoken: "", building: null, receipts: [], fromStacks: false } });
+    api.askTranscript.mockResolvedValue({ data: { pageId: "p9", openui: "", spoken: "", building: null, receipts: [], fromStacks: false } });
     render(<RegistrarPanel data={campus} onClose={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Issue transcript" }));
     await waitFor(() => expect(route.openTranscript).toHaveBeenCalledWith("p9"));
-    expect(api.ask).toHaveBeenCalledWith("owner", expect.stringMatching(/transcript/i));
+    expect(api.askTranscript).toHaveBeenCalledWith("owner");
+    expect(api.ask).not.toHaveBeenCalled();
   });
 
   it("the request box posts the typed question to /api/ask", async () => {
@@ -172,7 +182,7 @@ describe("Registrar (B5, N3)", () => {
   });
 
   it("a failed request shows the readable error and does not navigate", async () => {
-    api.ask.mockResolvedValue({ error: "The registrar's office can't be reached right now." });
+    api.askTranscript.mockResolvedValue({ error: "The registrar's office can't be reached right now." });
     render(<RegistrarPanel data={campus} onClose={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Issue transcript" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/registrar's office/);
@@ -237,6 +247,9 @@ describe("Transcript (N1, N2, N6, K5)", () => {
     expect(text[0]).toMatch(/via Netlify AI Gateway/);
     expect(text[0]).toContain("anthropic");
     expect(text[0]).toContain("claude-sonnet-5-5");
+    expect(text[0]).toContain("1,234 in, 567 out");
+    expect(text[0]).toContain("$0.0123");
+    expect(text[1]).not.toContain(" in, ");
     expect(text[1]).toContain("Professor of Craft");
     expect(text[2]).toContain("Professor of Curiosity");
     expect(text[3]).toContain("Outside examiner");

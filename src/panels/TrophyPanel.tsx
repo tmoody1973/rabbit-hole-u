@@ -5,23 +5,31 @@ import { safeUrl } from "../openui/safeUrl";
 import { fmtDate } from "./format";
 import { PanelShell } from "./PanelShell";
 
-type Filter = "entries" | "wins" | "finalists";
+type Filter = "entries" | "wins" | "placed";
 
 const prizesOf = (i: Item): string[] => (Array.isArray(i.meta.prizes) ? i.meta.prizes.filter((p): p is string => typeof p === "string") : []);
 const isWin = (i: Item) => i.meta.winner === true;
-// ponytail: Devpost marks no finalists; a finalist spot is a prize whose text says so. Add a real flag at ingest if one appears.
-const isFinalist = (i: Item) => isWin(i) && prizesOf(i).some((p) => /finalist|honorable mention/i.test(p));
+// The counts come from the server's `placements` (one per entry, best placement); this only picks which cards the third
+// tile lists. Devpost has no finalist field, so it matches the prize text.
+const isPlaced = (i: Item) => prizesOf(i).some((p) => /finalist|honorable mention/i.test(p));
 
-export function trophyStats(items: Item[]) {
-  return { entries: items.length, wins: items.filter(isWin).length, finalists: items.filter(isFinalist).length };
+/** Tile numbers: entries from the items, placements from the server (falls back to the item flags before it serves them). */
+export function trophyStats(data: CampusPayload) {
+  const items = data.buildings.trophy_case.items;
+  const p = data.placements;
+  return {
+    entries: items.length,
+    wins: p?.winner ?? items.filter(isWin).length,
+    placed: (p?.finalist ?? 0) + (p?.honorable ?? 0),
+  };
 }
 
-const SHOW: Record<Filter, (i: Item) => boolean> = { entries: () => true, wins: isWin, finalists: isFinalist };
+const SHOW: Record<Filter, (i: Item) => boolean> = { entries: () => true, wins: isWin, placed: isPlaced };
 
 export function TrophyPanel({ data, onClose }: { data: CampusPayload; onClose: () => void }) {
   const items = data.buildings.trophy_case.items;
   const [filter, setFilter] = useState<Filter>("entries");
-  const stats = useMemo(() => trophyStats(items), [items]);
+  const stats = useMemo(() => trophyStats(data), [data]);
   // Wins first (lit), then newest.
   const shown = useMemo(
     () => items.filter(SHOW[filter]).sort((a, b) => Number(isWin(b)) - Number(isWin(a)) || b.happenedAt.localeCompare(a.happenedAt)),
@@ -39,11 +47,11 @@ export function TrophyPanel({ data, onClose }: { data: CampusPayload; onClose: (
     </button>
   );
   return (
-    <PanelShell title="Trophy case" subtitle="Hackathon entries from Devpost and launches" tone="trophy" onClose={onClose}>
-      <div className="grid grid-cols-3 gap-3">
+    <PanelShell title="Trophy case" subtitle="Hackathon entries from Devpost" tone="trophy" onClose={onClose}>
+      <div className={`grid gap-3 ${stats.placed > 0 ? "grid-cols-3" : "grid-cols-2"}`}>
         {tile("entries", stats.entries, "entries")}
         {tile("wins", stats.wins, "wins")}
-        {tile("finalists", stats.finalists, "finalist spots")}
+        {stats.placed > 0 && tile("placed", stats.placed, "finalist or honorable mention")}
       </div>
       {shown.length === 0 ? (
         <p className="text-slate">Nothing in this case yet.</p>

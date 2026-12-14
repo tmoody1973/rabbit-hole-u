@@ -80,7 +80,7 @@ describe("Lecture hall panel (B3)", () => {
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "agent memory" } });
     fireEvent.click(screen.getByRole("button", { name: /Search what was said/i }));
     await screen.findByText("memory is a file");
-    expect(askMock).toHaveBeenCalledWith("owner", expect.stringMatching(/youtube.*agent memory|agent memory.*youtube/i));
+    expect(askMock).toHaveBeenCalledWith("owner", "agent memory", "lectures");
     const link = screen.getByRole("link", { name: "Video 1" });
     expect(link.getAttribute("href")).toBe("https://www.youtube.com/watch?v=v1&t=754s");
   });

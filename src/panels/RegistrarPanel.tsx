@@ -1,13 +1,12 @@
 import { Button } from "@heroui/react";
 import { useState, type FormEvent } from "react";
-import { ask, type CampusPayload } from "../shared/api";
+import { ask, askTranscript, type CampusPayload } from "../shared/api";
 import type { BuildingId } from "../shared/types";
 import { openTranscript } from "../state/route";
 import { PanelShell } from "./PanelShell";
 import { CommitteeCards } from "./TranscriptView";
 
 const OWNER_ID = "owner"; // PanelProps carries no campus id yet; same constant as the Lecture hall
-export const ISSUE_QUESTION = "Issue my official transcript for 2026: the courses, the degree and the work behind them.";
 
 /** Chip per building a course draws on, in the building's tint. */
 const CHIPS: { building: BuildingId; one: string; many: string; bg: string }[] = [
@@ -38,11 +37,11 @@ export function RegistrarPanel({ data, onClose }: { data: CampusPayload; onClose
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  /** Both buttons ask the station for a transcript page, then open it as its own page. */
-  const issue = async (q: string) => {
+  /** The button asks for the stored transcript page; the box asks the station a question. Either opens as its own page. */
+  const issue = async (q?: string) => {
     setBusy(true);
     setError(null);
-    const r = await ask(OWNER_ID, q);
+    const r = await (q ? ask(OWNER_ID, q) : askTranscript(OWNER_ID));
     setBusy(false);
     if ("error" in r) setError(r.error);
     else openTranscript(r.data.pageId);
@@ -65,7 +64,7 @@ export function RegistrarPanel({ data, onClose }: { data: CampusPayload; onClose
         ) : (
           <p>No degree has been granted yet. The committee convenes once the campus is built.</p>
         )}
-        <Button className="w-fit rounded-full" isDisabled={busy} onPress={() => void issue(ISSUE_QUESTION)}>
+        <Button className="w-fit rounded-full" isDisabled={busy} onPress={() => void issue()}>
           {busy ? "Issuing…" : "Issue transcript"}
         </Button>
         {error && <p role="alert" className="rounded-xl border border-red/40 bg-red/10 px-3 py-2">{error}</p>}
