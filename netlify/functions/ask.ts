@@ -6,6 +6,7 @@ import type { BuildingId, Receipt } from "../../src/shared/types";
 import { CitationRejected, composeChecked, gateAnswer, pageFacts } from "./_lib/compose";
 import { hasControl, stripControl, type Call, type Db } from "./_lib/ctx";
 import { callModel } from "./_lib/gateway";
+import { issueTranscript } from "./_lib/transcript";
 import { ASK_SCOPES, classify, rerank, search } from "./_lib/retrieve";
 
 export const config: Config = { path: "/api/ask" };
@@ -14,6 +15,8 @@ const Input = z.object({
   campusId: z.string().trim().min(1).max(64).refine((s) => !hasControl(s)),
   question: z.string().transform(stripControl).pipe(z.string().trim().min(1).max(500)),
   scope: z.unknown().optional(),
+  // "transcript" issues the campus's stored transcript page instead of answering a question.
+  kind: z.literal("transcript").optional(),
 });
 
 // Control characters become spaces so user text can never contain the \u0001 scope delimiter used in cache keys.
@@ -44,9 +47,10 @@ async function saveReceipts(db: Db, campusId: string, pageId: string | null, rec
 }
 
 export async function ask(raw: unknown, deps: AskDeps): Promise<AskResult> {
-  const parsed = Input.safeParse(raw);
+  const body = raw && typeof raw === "object" && (raw as any).kind === "transcript" && (raw as any).question === undefined ? { ...raw, question: "Issue transcript" } : raw;
+  const parsed = Input.safeParse(body);
   if (!parsed.success) return { status: 400, body: { message: "Ask a question between 1 and 500 characters." } };
-  const { campusId, question, scope } = parsed.data;
+  const { campusId, question, scope, kind: pageKind } = parsed.data;
   if (scope !== undefined && !(typeof scope === "string" && scope.length <= 32 && Object.hasOwn(ASK_SCOPES, scope))) {
     return { status: 400, body: { message: `scope must be one of: ${Object.keys(ASK_SCOPES).join(", ")}.` } };
   }
@@ -59,6 +63,16 @@ export async function ask(raw: unknown, deps: AskDeps): Promise<AskResult> {
     const c = rows[0];
     if (!c || c.status === "expired" || c.dead) return { status: 404, body: { message: "That campus isn't on file." } };
     if (c.status !== "ready") return { status: 409, body: { message: "That campus is still enrolling. Try again in a minute." } };
+  }
+
+  if (pageKind === "transcript") {
+    try {
+      const t = await issueTranscript(db, campusId);
+      return { status: 200, body: { pageId: t.pageId, openui: t.openui, spoken: t.spoken, building: "registrar", receipts: [], fromStacks: t.fromStacks } };
+    } catch (e) {
+      console.error("transcript failed", e);
+      return { status: 502, body: { message: "The registrar could not issue that transcript. Try again." } };
+    }
   }
 
   // Asked before? Serve the stored page, no model call. "Nothing on file" is never served from cache: data may have arrived since.

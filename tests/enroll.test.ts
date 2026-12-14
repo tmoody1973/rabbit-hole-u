@@ -138,6 +138,7 @@ describe("pipeline", () => {
     expect(await n("receipts")).toBeGreaterThan(5);
     const prose = (await db.query<any>("select kind from prose where campus_id = $1", [id])).rows.map((r: any) => r.kind);
     expect(prose).toContain("transcript");
+    expect((await db.query<any>("select count(*)::int n from pages where campus_id = $1 and kind = 'transcript'", [id])).rows[0].n).toBe(1);
     expect(prose.filter((k: string) => k === "degree")).toHaveLength(3);
   });
 });

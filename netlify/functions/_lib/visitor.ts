@@ -10,6 +10,7 @@ import { gated } from "../../../ingest/lib/prose";
 import { runCommittee } from "./committee";
 import type { Db } from "./ctx";
 import { campusSpend } from "./spend";
+import { issueTranscript } from "./transcript";
 
 const NAME = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/;
 export const validUsername = (raw: string): string | null => {
@@ -255,6 +256,8 @@ export async function runEnrollment(campusId: string, username: string, d: Pipel
     await setStep(db, campusId, "transcript");
     await runCommittee(campusId, { db, callFn: d.callFn });
     await transcript(db, campusId, repos.length, stars.length, courses, spend);
+    // The page itself is derived from the rows above; if it fails here, /api/ask kind=transcript builds it on demand.
+    await issueTranscript(db, campusId).catch((e) => console.error(`transcript page failed for ${campusId}`, e));
     await db.query("update campuses set status = 'ready', step = 'done' where id = $1", [campusId]);
   } catch (e) {
     const code = e instanceof EnrollError ? e.code : "failed";
