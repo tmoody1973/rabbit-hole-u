@@ -18,6 +18,7 @@ describe("gateProse", () => {
   it("falls back to the template when the rewrite still fails", async () => {
     const r = await gateProse(slop, { rewrite: async () => slop, template });
     expect(r).toMatchObject({ path: "template", text: "Template line." });
+    expect(r.score).toBeLessThanOrEqual(25);
   });
 
   it("falls back to the template when the rewrite throws", async () => {
@@ -28,6 +29,12 @@ describe("gateProse", () => {
       template,
     });
     expect(r.path).toBe("template");
+  });
+
+  it("throws when the template itself fails the gate", async () => {
+    await expect(
+      gateProse(slop, { rewrite: async () => slop, template: () => "Bad template — with a dash." }),
+    ).rejects.toThrow(/template fails the gate/);
   });
 
   it("passes a clean line untouched without calling rewrite", async () => {

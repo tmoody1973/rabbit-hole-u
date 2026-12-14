@@ -37,5 +37,8 @@ export async function gateProse(
     // ponytail: a failed rewrite falls through to the template; the caller's rewrite logs its own errors
   }
   const fallback = opts.template();
-  return { text: fallback, score: analyzeText(fallback, rules).score, path: "template" };
+  const last = check(fallback);
+  // A dirty template is a programmer bug; Q5 says no stored prose may score above the limit.
+  if (last.problems.length > 0) throw new Error(`gateProse template fails the gate: ${last.problems.join("; ")}`);
+  return { text: fallback, score: last.score, path: "template" };
 }
