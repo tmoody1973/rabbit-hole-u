@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions";
 import type { PageResponse } from "../../src/shared/api";
 import { toReceipt } from "./ask";
-import type { Db } from "./_lib/ctx";
+import { hasControl, type Db } from "./_lib/ctx";
 
 export const config: Config = { path: "/api/page" };
 
@@ -16,7 +16,8 @@ export async function page(id: string, { db }: { db: Db }): Promise<PageResult> 
 
 export default async (req: Request): Promise<Response> => {
   if (req.method !== "GET") return Response.json({ message: "GET only." }, { status: 405 });
-  const id = new URL(req.url).searchParams.get("id")?.trim().slice(0, 64) ?? "";
+  const raw = new URL(req.url).searchParams.get("id")?.trim().slice(0, 64) ?? "";
+  const id = hasControl(raw) ? "" : raw; // NUL would make Postgres throw; an empty id is already a 404
   try {
     const { getDatabase } = await import("@netlify/database");
     const r = await page(id, { db: getDatabase().pool });

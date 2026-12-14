@@ -4,15 +4,15 @@ import { z } from "zod";
 import type { AskResponse } from "../../src/shared/api";
 import type { BuildingId, Receipt } from "../../src/shared/types";
 import { CitationRejected, composeChecked, gateAnswer, pageFacts } from "./_lib/compose";
-import type { Call, Db } from "./_lib/ctx";
+import { hasControl, stripControl, type Call, type Db } from "./_lib/ctx";
 import { callModel } from "./_lib/gateway";
 import { ASK_SCOPES, classify, rerank, search } from "./_lib/retrieve";
 
 export const config: Config = { path: "/api/ask" };
 
 const Input = z.object({
-  campusId: z.string().trim().min(1).max(64),
-  question: z.string().trim().min(1).max(500),
+  campusId: z.string().trim().min(1).max(64).refine((s) => !hasControl(s)),
+  question: z.string().transform(stripControl).pipe(z.string().trim().min(1).max(500)),
   scope: z.unknown().optional(),
 });
 

@@ -165,6 +165,8 @@ describe("GET /api/campus", () => {
       ["wrong shape", '{"hours":3}'],
       ["wrong length", '{"totalHours":1,"byMonth":[1,2,3]}'],
       ["non-numeric month", '{"totalHours":1,"byMonth":[0,0,0,0,0,0,0,0,0,0,0,"x"]}'],
+      ["negative total", '{"totalHours":-1,"byMonth":[0,0,0,0,0,0,0,0,0,0,0,0]}'],
+      ["negative month", '{"totalHours":1,"byMonth":[0,0,0,0,0,0,0,0,0,0,0,-2]}'],
       ["null", "null"],
     ];
     for (const [name, text] of bad) {

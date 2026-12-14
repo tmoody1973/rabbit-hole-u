@@ -98,8 +98,8 @@ function parseAudible(text: string | undefined): AudibleStats | undefined {
   if (!text) return undefined;
   try {
     const v = JSON.parse(text);
-    const ok = v && typeof v.totalHours === "number" && Number.isFinite(v.totalHours)
-      && Array.isArray(v.byMonth) && v.byMonth.length === 12 && v.byMonth.every((n: unknown) => typeof n === "number" && Number.isFinite(n));
+    const ok = v && typeof v.totalHours === "number" && Number.isFinite(v.totalHours) && v.totalHours >= 0
+      && Array.isArray(v.byMonth) && v.byMonth.length === 12 && v.byMonth.every((n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0);
     if (ok) return { totalHours: v.totalHours, byMonth: v.byMonth };
     console.error("owner:audible:stats has an unexpected shape; omitting audible");
   } catch (e) {

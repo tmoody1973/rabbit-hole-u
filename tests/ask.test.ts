@@ -199,6 +199,16 @@ describe("POST /api/ask", () => {
     expect((await db.query<any>("select kind from pages where id = $1", [r.body.pageId])).rows[0].kind).toBe("empty");
   });
 
+  it("NUL and other control characters in user text never cause a 500", async () => {
+    const m = scripted({});
+    const r = await ask({ campusId: "owner", question: "what\u0000 about\u0007 jazz\n?" }, { db, call: m.call });
+    expect(r.status).toBe(200);
+    const bad = await ask({ campusId: "own\u0000er", question: "jazz" }, { db, call: m.call });
+    expect(bad.status).toBe(400);
+    const stored = await db.query<any>("select question from pages");
+    expect(stored.rows[0].question).not.toMatch(/[\u0000\u0007]/);
+  });
+
   describe("scope", () => {
     const composeSees = async (question: string, scope?: string) => {
       let seen = "";
