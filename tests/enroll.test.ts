@@ -1,0 +1,107 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import type { PGlite } from "@electric-sql/pglite";
+import { claimEnrollment, enrollRequest, enrollStatus, expireVisitors, runEnrollment, validUsername } from "../netlify/functions/_lib/visitor";
+import { fakeModel } from "./helpers/fake-model";
+import { freshDb } from "./helpers/pglite";
+
+let db: PGlite;
+let started: string[];
+const deps = () => ({ db, start: async (id: string) => void started.push(id) });
+beforeEach(async () => { db = await freshDb(); started = []; });
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const repo = (n: number, over = {}) => ({ name: `r${n}`, full_name: `me/r${n}`, html_url: `https://github.com/me/r${n}`, description: `repo ${n} about devtools`, language: "TypeScript", fork: false, created_at: "2026-02-01T00:00:00Z", pushed_at: "2026-03-01T00:00:00Z", stargazers_count: 1, topics: ["devtools"], ...over });
+const star = (n: number, at = "2026-04-01T00:00:00Z") => ({ starred_at: at, repo: { full_name: `x/s${n}`, html_url: `https://github.com/x/s${n}`, description: `star ${n} for devtools`, language: "Go", topics: [] } });
+const gh = (repos: unknown[], stars: unknown[], status = 200) => (async (url: string) => (status !== 200 ? json({}, status) : json(String(url).includes("/starred") ? stars : repos))) as unknown as typeof fetch;
+
+describe("validUsername", () => {
+  it("trims and lowercases, rejects paths and long names", () => {
+    expect(validUsername("  TarikMoody ")).toBe("tarikmoody");
+    expect(validUsername("../etc")).toBeNull();
+    expect(validUsername("a".repeat(40))).toBeNull();
+    expect(validUsername("a".repeat(39))).not.toBeNull();
+    expect(validUsername("-bad")).toBeNull();
+    expect(validUsername("dou--ble")).toBeNull();
+  });
+});
+
+describe("rate limit and reuse", () => {
+  it("queues the sixth enrollment inside a minute with retryInSec, then promotes it when a slot frees", async () => {
+    for (let i = 1; i <= 5; i++) expect((await enrollRequest({ username: `user${i}` }, deps())).body).toMatchObject({ status: "enrolling" });
+    expect(started).toHaveLength(5);
+    const sixth = await enrollRequest({ username: "user6" }, deps());
+    expect(sixth.body).toMatchObject({ status: "queued" });
+    expect(started).toHaveLength(5);
+    const s = await enrollStatus("user6", deps());
+    expect(s.body).toMatchObject({ status: "queued", error: "queued" });
+    const retry = (s.body as { retryInSec: number }).retryInSec;
+    expect(retry).toBeGreaterThan(0);
+    expect(retry).toBeLessThanOrEqual(60);
+    await db.query<any>("update enroll_log set created_at = now() - interval '2 minutes'"); // a minute passes
+    expect((await enrollStatus("user6", deps())).body).toMatchObject({ status: "enrolling" });
+    expect(started).toHaveLength(6);
+  });
+
+  it("serves a campus enrolled in the last 24 hours without starting again, and re-enrolls after that", async () => {
+    await db.query<any>("insert into campuses (id, username, status, step) values ('v_old', 'repeat', 'ready', 'done')");
+    expect((await enrollRequest({ username: "Repeat" }, deps())).body).toEqual({ campusId: "v_old", status: "ready" });
+    expect(started).toEqual([]);
+    await db.query<any>("update campuses set created_at = now() - interval '25 hours'");
+    const again = (await enrollRequest({ username: "repeat" }, deps())).body as { campusId: string };
+    expect(again.campusId).not.toBe("v_old");
+    expect(started).toEqual([again.campusId]);
+  });
+
+  it("rejects a bad username with 400", async () => {
+    expect((await enrollRequest({ username: "../etc" }, deps())).status).toBe(400);
+  });
+});
+
+describe("pipeline", () => {
+  async function enroll(name: string, fetchFn: typeof fetch) {
+    const { campusId } = (await enrollRequest({ username: name }, deps())).body as { campusId: string };
+    expect(await claimEnrollment(db, campusId)).toBe(name);
+    expect(await claimEnrollment(db, campusId)).toBeNull(); // a retried invocation runs nothing
+    await runEnrollment(campusId, name, { db, fetchFn, callFn: fakeModel() });
+    return campusId;
+  }
+
+  it("a GitHub 404 sets unknown_user", async () => {
+    await enroll("ghost", gh([], [], 404));
+    expect((await enrollStatus("ghost", deps())).body).toMatchObject({ status: "error", error: "unknown_user" });
+  });
+
+  it("no 2026 repos or stars sets no_2026_activity", async () => {
+    await enroll("quiet", gh([repo(1, { created_at: "2025-01-01T00:00:00Z", pushed_at: "2025-02-01T00:00:00Z" }), repo(2, { fork: true })], [star(1, "2025-05-01T00:00:00Z")]));
+    expect((await enrollStatus("quiet", deps())).body).toMatchObject({ status: "error", error: "no_2026_activity" });
+  });
+
+  it("builds items, courses, reading lists, a committee, a degree and a transcript, then reads as ready", async () => {
+    const id = await enroll("busy", gh([1, 2, 3, 4].map((n) => repo(n)), [1, 2, 3, 4].map((n) => star(n))));
+    expect((await enrollStatus("busy", deps())).body).toEqual({ status: "ready", step: "done" });
+    const n = async (t: string) => (await db.query<any>(`select count(*)::int n from ${t} where campus_id = $1`, [id])).rows[0].n;
+    expect(await n("items")).toBe(8);
+    expect(await n("courses")).toBeGreaterThan(0);
+    expect(await n("committee")).toBe(4);
+    expect(await n("passages")).toBe(8);
+    expect(await n("receipts")).toBeGreaterThan(5);
+    const prose = (await db.query<any>("select kind from prose where campus_id = $1", [id])).rows.map((r: any) => r.kind);
+    expect(prose).toContain("transcript");
+    expect(prose.filter((k: string) => k === "degree")).toHaveLength(3);
+  });
+});
+
+describe("expireVisitors", () => {
+  it("deletes an 8-day-old visitor and everything under it, and keeps a 6-day-old one", async () => {
+    for (const [id, days] of [["v_8", 8], ["v_6", 6]] as const) {
+      await db.query<any>("insert into campuses (id, username, status, created_at, expires_at) values ($1, $1, 'ready', now() - $2 * interval '1 day', now() - $2 * interval '1 day' + interval '7 days')", [id, days]);
+      await db.query<any>("insert into items (id, campus_id, source, building, title, url, happened_at) values ($1, $2, 'github_repo', 'workshop', 't', 'u', '2026-01-01')", [`${id}:i`, id]);
+      await db.query<any>("insert into passages (item_id, campus_id, position, body) values ($1, $2, 0, 'b')", [`${id}:i`, id]);
+      await db.query<any>("insert into committee (campus_id, seat) values ($1, 'chair')", [id]);
+    }
+    expect(await expireVisitors(db)).toBe(1);
+    const left = (t: string) => db.query<any>(`select distinct campus_id from ${t} order by 1`).then((r) => r.rows.map((x: any) => x.campus_id));
+    for (const t of ["items", "passages", "committee"]) expect(await left(t)).toEqual(["v_6"]);
+    expect((await db.query<any>("select id from campuses")).rows).toEqual([{ id: "v_6" }]);
+  });
+});

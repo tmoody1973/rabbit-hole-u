@@ -51,7 +51,7 @@ function tagInput(i: Item) {
 }
 const cleanTag = (t: unknown) => String(t).toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-async function tagAll(items: Item[], spend: Spend, cache: Cache): Promise<Map<string, string[]>> {
+export async function tagAll(items: Item[], spend: Spend, cache: Cache): Promise<Map<string, string[]>> {
   const tags = new Map<string, string[]>();
   const freq = new Map<string, number>();
   const todo: Item[] = [];
@@ -170,7 +170,7 @@ const words = (s: string) => new Set((s.toLowerCase().match(/[a-z][a-z0-9]{3,}/g
 const DAY = 86_400_000;
 const READ_SOURCES = new Set(["github_star", "audible", "own_podcast", "youtube"]);
 
-async function readingLists(items: Item[], tags: Map<string, string[]>, by: Map<string, Item>, spend: Spend, cache: Cache) {
+export async function readingLists(items: Item[], tags: Map<string, string[]>, by: Map<string, Item>, spend: Spend, cache: Cache) {
   const repos = items.filter((i) => i.source === "github_repo");
   const pool0 = items.filter((i) => READ_SOURCES.has(i.source) || i.source.startsWith("spotify_"));
   const rows: { repo_id: string; item_ids: string[] }[] = [];
