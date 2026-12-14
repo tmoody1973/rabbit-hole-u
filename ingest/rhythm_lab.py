@@ -16,6 +16,21 @@ PLAYLISTS = OUT / "rhythm_lab_2026_playlists.json"
 CONFIRMED = OUT / "rhythm_lab_2026_confirmed_releases.csv"
 
 
+# Public music/press hosts seen in the real CSV. Anything else (Google Docs/Drive, social, unknown) is dropped.
+SOURCE_HOSTS = {"music.apple.com", "open.spotify.com", "www.youtube.com", "youtube.com", "soundcloud.com",
+                "boomkat.com", "bleep.com", "www.beatport.com", "audiomack.com", "www.shazam.com", "genius.com",
+                "pitchfork.com", "www.billboard.com", "www.rollingstone.com", "consequence.net",
+                "www.brooklynvegan.com", "www.thelineofbestfit.com", "www.clashmusic.com", "floodmagazine.com",
+                "www.bluenote.com", "shop.bluenote.com", "daptonerecords.com", "lexrecords.com", "tru-thoughts.co.uk"}
+
+
+def public_source_url(url):
+    u = urllib.parse.urlparse(url or "")
+    host = (u.hostname or "").lower()
+    ok = u.scheme == "https" and (host in SOURCE_HOSTS or host.endswith(".bandcamp.com"))
+    return url if ok else None
+
+
 def parse_apple_catalog_id(url):
     """-> (id, source). A ?i=<id> param is the song id and wins over the album id in the path."""
     u = urllib.parse.urlparse(url or "")
@@ -37,7 +52,7 @@ def _release_meta(c):
     cid, src = parse_apple_catalog_id(c["Primary Source"])
     return {"release_date": c["Release Date"], "release_type": c["Type"], "single_date": c["Single Date"] or None,
             "album_date": c["Album Date"] or None, "release_confidence": c["Confidence"],
-            "release_source_url": c["Primary Source"], "apple_catalog_id": cid, "apple_catalog_id_source": src}
+            "release_source_url": public_source_url(c["Primary Source"]), "apple_catalog_id": cid, "apple_catalog_id_source": src}
 
 
 def normalize(data, confirmed):
@@ -61,7 +76,7 @@ def normalize(data, confirmed):
                 "all_time_plays": t["all_time_plays"], "new_in_2026": c is not None}
         if c:
             meta.update(_release_meta(c))
-        url = c["Primary Source"] if c else common.apple_search_url(t["artist"], t["title"])
+        url = (c and public_source_url(c["Primary Source"])) or common.apple_search_url(t["artist"], t["title"])
         items.append(common.make_item(SOURCE, tid, "station", f"{t['artist']} - {t['title']}", url,
                                       f"{first_date}T00:00:00Z", meta=meta))
     return items, airplays

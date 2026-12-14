@@ -136,11 +136,28 @@ def test_rhythm_lab_items_airplays_and_join(tmp_path):
                                                                   "is_special", "hour", "position", "track_item_id"}
 
 
+BANNED = ("drive_url", "docs.google.com", "drive.google", "PRIVATE NOTE")
+
+
 def test_rhythm_lab_never_emits_drive_url_or_evidence_notes(tmp_path):
     o = run_rl(tmp_path)
-    for f in o.iterdir():
-        text = f.read_text()
-        assert "drive_url" not in text and "docs.google.com" not in text and "PRIVATE NOTE" not in text
+    files = list(o.iterdir())
+    assert files
+    for f in files:
+        assert not any(b in f.read_text() for b in BANNED), f.name
+
+
+def test_rhythm_lab_drops_non_music_primary_source(tmp_path):
+    for bad in ("https://docs.google.com/document/d/SECRET", "https://drive.google.com/file/d/x", "http://music.apple.com/x/1",
+                "https://www.instagram.com/p/x"):
+        CONFIRMED[0]["Primary Source"] = bad
+        o = run_rl(tmp_path)
+        t2 = {i["id"]: i for i in rows(o / "rhythm_lab.jsonl")}["rhythm_lab:T2"]
+        assert t2["meta"]["release_source_url"] is None
+        assert t2["url"].startswith("https://music.apple.com/us/search?term=")
+        assert not any(b in (o / f).read_text() for b in BANNED for f in ("rhythm_lab.jsonl", "airplays.jsonl"))
+    CONFIRMED[0]["Primary Source"] = "https://music.apple.com/us/album/foo/111?i=222"
+    assert rhythm_lab.public_source_url("https://artist.bandcamp.com/track/x")
 
 
 @pytest.mark.parametrize("url,expect", [
@@ -160,7 +177,8 @@ def test_rhythm_lab_real_counts(tmp_path):
     assert len(rows(tmp_path / "airplays.jsonl")) == 1101 and len(items) == 1034
     assert sum(i["meta"]["new_in_2026"] for i in items) == 356
     assert len({json.loads(l)["show_id"] for l in (tmp_path / "airplays.jsonl").read_text().splitlines()}) == 39
-    assert "drive_url" not in (tmp_path / "airplays.jsonl").read_text()
+    for f in tmp_path.iterdir():
+        assert not any(b in f.read_text() for b in BANNED), f.name
 
 
 # ---- Spotify (no network) ----
@@ -200,6 +218,51 @@ def test_spotify_refresh_token_cached_not_printed(tmp_path, monkeypatch, capsys)
     assert spotify.load_refresh_token() == "SECRET_REFRESH"
     assert "SECRET_REFRESH" not in capsys.readouterr().out
     assert oct((tmp_path / "spotify_token.json").stat().st_mode & 0o777) == "0o600"
+
+
+def test_spotify_skips_null_local_and_removed_rows():
+    track = {"id": "t1", "name": "Song", "artists": [{"name": "Ar"}], "album": {"name": "Al"}, "uri": "u",
+             "external_urls": {"spotify": "https://open.spotify.com/track/t1"}}
+    local = {"id": None, "name": "Local", "is_local": True, "artists": [{"name": "X"}], "album": {"name": "A"}, "uri": "spotify:local:x",
+             "external_urls": {}}
+    saved = [{"added_at": "2026-05-01T00:00:00Z", "track": track}, {"added_at": "2026-05-02T00:00:00Z", "track": None},
+             {"added_at": "2026-05-03T00:00:00Z", "track": local}]
+    skipped = {}
+    items = spotify.track_items({"long_term": [None, local, track]}, {}, saved, skipped=skipped)
+    assert [i["id"] for i in items] == ["spotify_track:t1"]
+    assert skipped == {"top track": 2, "saved track": 2}
+    eps = [{"added_at": "2026-06-01T00:00:00Z", "episode": None}, {"added_at": "2026-06-01T00:00:00Z", "episode": {"id": None}}]
+    skipped = {}
+    assert spotify.episode_items(eps, skipped=skipped) == [] and skipped == {"saved episode (removed)": 2}
+
+
+def _free_port():
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def test_spotify_wait_ignores_stray_requests_then_takes_code():
+    import threading
+    import time
+    import urllib.error
+    import urllib.request
+    port, result = _free_port(), {}
+    t = threading.Thread(target=lambda: result.update(code=spotify._wait_for_code("st", port, timeout=10)))
+    t.start()
+    time.sleep(0.3)
+    with pytest.raises(urllib.error.HTTPError) as e:  # favicon-style request: no code, must not end the wait
+        urllib.request.urlopen(f"http://127.0.0.1:{port}/favicon.ico")
+    assert e.value.code == 404 and t.is_alive()
+    urllib.request.urlopen(f"http://127.0.0.1:{port}/callback?code=abc&state=st").read()
+    t.join(5)
+    assert result == {"code": "abc"}
+
+
+def test_spotify_wait_times_out():
+    with pytest.raises(RuntimeError, match="timed out"):
+        spotify._wait_for_code("st", _free_port(), timeout=0.3)
 
 
 # ---- Podcasts ----
