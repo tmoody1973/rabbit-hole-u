@@ -16,6 +16,9 @@ export interface Ctx {
   campusId: string;
 }
 
+/** Display name of the owner campus; visitor campuses are named by their stored username. */
+export const OWNER_NAME = "Tarik Moody";
+
 export const AUTHOR = { provider: "anthropic", model: "claude-sonnet-5-5" } as const;
 // Different provider from the author on purpose: the examiner is a second pair of eyes.
 export const FAST = { provider: "gemini", model: "gemini-3.8-flash" } as const;

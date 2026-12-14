@@ -1,17 +1,22 @@
 import type { Config } from "@netlify/functions";
 import type { PageResponse } from "../../src/shared/api";
 import { toReceipt } from "./ask";
-import { hasControl, type Db } from "./_lib/ctx";
+import { hasControl, OWNER_NAME, type Db } from "./_lib/ctx";
 
 export const config: Config = { path: "/api/page" };
 
-export type PageResult = { status: 200; body: PageResponse } | { status: 404 | 500; body: { message: string } };
+/** PageResponse plus the campus the page belongs to (src/shared/api.ts is the client view and lags). */
+export type PageBody = PageResponse & { campusId: string; campusName: string };
+export type PageResult = { status: 200; body: PageBody } | { status: 404 | 500; body: { message: string } };
 
 export async function page(id: string, { db }: { db: Db }): Promise<PageResult> {
-  const { rows } = id ? await db.query("select id, kind, question, openui from pages where id = $1", [id]) : { rows: [] };
+  const { rows } = id ? await db.query("select p.id, p.kind, p.question, p.openui, p.campus_id, c.username from pages p left join campuses c on c.id = p.campus_id where p.id = $1", [id]) : { rows: [] };
   if (!rows[0]) return { status: 404, body: { message: "That one isn't on file." } };
   const receipts = (await db.query("select * from receipts where page_id = $1 order by id", [id])).rows.map(toReceipt);
-  return { status: 200, body: { id: rows[0].id, kind: rows[0].kind, question: rows[0].question, openui: rows[0].openui, receipts } };
+  const r = rows[0];
+  const campusId: string = r.campus_id ?? "owner";
+  const campusName = campusId === "owner" ? OWNER_NAME : r.username ?? campusId;
+  return { status: 200, body: { id: r.id, kind: r.kind, question: r.question, openui: r.openui, receipts, campusId, campusName } };
 }
 
 export default async (req: Request): Promise<Response> => {
