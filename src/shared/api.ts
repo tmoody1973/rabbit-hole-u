@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { BuildingId, Item, Receipt } from "./types";
+import type { BuildingId, CommitteeSeat, Course, CrateTrack, Item, Receipt, Wrapped } from "./types";
 
 export type Result<T> = { data: T } | { error: string };
 
@@ -28,13 +28,22 @@ export interface EnrollStatus {
   error?: "unknown_user" | "no_2026_activity" | "queued";
   retryInSec?: number;
 }
-// Task 10's CampusPayload; only the parts the shell reads are typed here.
 export interface CampusPayload {
   buildings: Record<BuildingId, { count: number; latest: { title: string; happenedAt: string } | null; items: Item[]; firstMonth: number | null; byMonth: number[] }>;
-  migrations: { count: number; list: { name: string; itemsAdded: number; appliedAt: string }[] };
+  courses: Course[];
+  coursesByBuilding: Record<string, Record<BuildingId, number>>;
+  trails: Record<string, { n: number; itemId: string; building: BuildingId; title: string; date: string }[]>;
+  paLines: { building: BuildingId; text: string }[];
+  wrapped: Wrapped;
+  crate: CrateTrack[];
+  pairs: { purchase: Item; track: Item; days: number }[];
+  countdown: { rank: number; itemId: string; score: number; line: string; previewUrl: string | null }[];
   colophon: { costUsd: number; providers: number; calls: number };
+  migrations: { count: number; list: { name: string; itemsAdded: number; appliedAt: string }[] };
+  committee: CommitteeSeat[];
+  degree: { title: string; citation: string } | null;
+  requests: { top: { question: string; n: number }[]; last5: { question: string; at: string }[] };
   status: "ready" | "enrolling" | "error";
-  [more: string]: unknown;
 }
 
 const DOWN = "The registrar's office can't be reached right now. Try again in a moment.";

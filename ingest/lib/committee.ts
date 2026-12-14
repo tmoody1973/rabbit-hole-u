@@ -6,17 +6,29 @@ import { gated, numsIn } from "./prose";
 import type { Facts } from "./facts";
 import type { Item, Course } from "../derive";
 
-const HONORS = ["cum laude", "magna cum laude", "summa cum laude"] as const;
-type Honors = (typeof HONORS)[number];
-const toHonors = (v: unknown): Honors => (/summa/i.test(String(v)) ? "summa cum laude" : /magna/i.test(String(v)) ? "magna cum laude" : "cum laude");
+export const HONORS = ["cum laude", "magna cum laude", "summa cum laude"] as const;
+export type Honors = (typeof HONORS)[number];
+export const toHonors = (v: unknown): Honors => (/summa/i.test(String(v)) ? "summa cum laude" : /magna/i.test(String(v)) ? "magna cum laude" : "cum laude");
 
-interface Seat { seat: string; role: string; provider: CallOpts["provider"]; model: string; brief: string }
-const SEATS: Seat[] = [
+export interface Seat { seat: string; role: string; provider: CallOpts["provider"]; model: string; brief: string }
+export const SEATS: Seat[] = [
   { seat: "chair", role: "Chair", ...ROLES.prose, brief: "You chair the committee and judge the whole year, balancing what was shipped with what was read, watched and heard." },
   { seat: "craft", role: "Professor of Craft", provider: "openai", model: "gpt-6.1-sol", brief: "You judge what was shipped: the repos, the hackathon entries and how finished the work is." },
   { seat: "curiosity", role: "Professor of Curiosity", provider: "gemini", model: "gemini-3.8-flash", brief: "You judge what was read, watched and heard: stars, audiobooks, podcasts and the music." },
   { seat: "outside", role: "Outside examiner", provider: "openrouter", model: "deepseek/deepseek-v4-flash", brief: "You are the skeptic from outside the department. Look for what is thin or padded, then give a fair vote." },
 ];
+
+export const BASE = "You sit on the Thesis Committee of Rabbit Hole U, a small university built from one person's 2026. Judge the record below. Plain sentences, no dashes. ";
+
+/** Counts the votes; a tie goes to the chair's vote (votes[0]) if it is among the leaders, else the higher honors. */
+export function tallyHonors(votes: (Honors | null)[]): { tally: Record<string, number>; honors: Honors } {
+  const tally: Record<string, number> = Object.fromEntries(HONORS.map((h) => [h, 0]));
+  for (const v of votes) if (v) tally[v]++;
+  const max = Math.max(...Object.values(tally));
+  const leaders = HONORS.filter((h) => tally[h] === max);
+  const chairVote = votes[0];
+  return { tally, honors: leaders.length === 1 ? leaders[0] : chairVote && leaders.includes(chairVote) ? chairVote : leaders[leaders.length - 1] };
+}
 
 export async function runCommittee(a: { spend: Spend; cache: Cache; facts: Facts; courses: Course[]; by: Map<string, Item>; V: string }) {
   const { spend, facts, courses } = a;
@@ -36,7 +48,7 @@ export async function runCommittee(a: { spend: Spend; cache: Cache; facts: Facts
   return out;
 
   async function fresh() {
-    const base = "You sit on the Thesis Committee of Rabbit Hole U, a small university built from one person's 2026. Judge the record below. Plain sentences, no dashes. ";
+    const base = BASE;
     const reports = await Promise.all(SEATS.map(async (s) => {
       const template = `${s.role}: the record shows ${T.repos} repos, ${T.devpost} hackathon entries and ${T.items} items across ${T.sources} sources.`;
       try {
@@ -56,12 +68,7 @@ export async function runCommittee(a: { spend: Spend; cache: Cache; facts: Facts
       }
     }));
     const voted = reports.filter((r) => r.vote);
-    const tally: Record<string, number> = Object.fromEntries(HONORS.map((h) => [h, 0]));
-    for (const r of voted) tally[r.vote!]++;
-    const max = Math.max(...Object.values(tally));
-    const leaders = HONORS.filter((h) => tally[h] === max);
-    const chairVote = reports[0].vote;
-    const honors: Honors = leaders.length === 1 ? leaders[0] : chairVote && leaders.includes(chairVote) ? chairVote : leaders[leaders.length - 1];
+    const { tally, honors } = tallyHonors(reports.map((r) => r.vote));
 
     const top = courses.filter((c) => c.kind !== "independent").slice(0, 2).map((c) => c.title);
     const dTemplate = { title: `Bachelor of Arts in ${top.join(" and ") || "Independent Study"}`, citation: `Granted ${honors}, with ${T.courses} courses and ${T.credits} credits earned from ${T.items} items.` };

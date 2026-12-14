@@ -20,6 +20,7 @@ export async function gated(spend: Spend, text: string, allowed: number[], templ
         purpose: `${purpose}:rewrite`,
       });
       const out = r.text.trim();
+      if (!out) throw new Error("rewrite came back empty");
       if (!numbersOk(out, allowed)) throw new Error("rewrite changed the numbers");
       return out;
     },

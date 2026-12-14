@@ -118,6 +118,16 @@ def run_rl(tmp_path):
     return tmp_path / "o"
 
 
+def test_rhythm_lab_tracks_without_id_get_distinct_stable_ids(tmp_path):
+    data = {"shows": [show("S1", "2026-01-09", [trk("", 1, artist="A", title="One"), trk("", 2, artist="B", title="Two")]),
+                      show("S2", "2026-01-16", [trk("", 1, artist="a", title="One!")])]}
+    items, plays = rhythm_lab.normalize(data, {})
+    ids = {i["id"] for i in items}
+    assert len(ids) == 2 and all(len(i.split(":", 1)[1]) > 2 for i in ids)
+    assert {p["track_item_id"] for p in plays} == ids
+    assert [i for i in items if i["title"] == "A - One"][0]["meta"]["plays_2026"] == 2
+
+
 def test_rhythm_lab_items_airplays_and_join(tmp_path):
     o = run_rl(tmp_path)
     items = {i["id"]: i for i in rows(o / "rhythm_lab.jsonl")}
@@ -174,7 +184,7 @@ def test_apple_catalog_id_parsing(url, expect):
 def test_rhythm_lab_real_counts(tmp_path):
     rhythm_lab.run(tmp_path)
     items = rows(tmp_path / "rhythm_lab.jsonl")
-    assert len(rows(tmp_path / "airplays.jsonl")) == 1101 and len(items) == 1034
+    assert len(rows(tmp_path / "airplays.jsonl")) == 1101 and len(items) == 1038
     assert sum(i["meta"]["new_in_2026"] for i in items) == 356
     assert len({json.loads(l)["show_id"] for l in (tmp_path / "airplays.jsonl").read_text().splitlines()}) == 39
     for f in tmp_path.iterdir():

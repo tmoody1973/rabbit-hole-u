@@ -71,3 +71,4 @@ Accept check, 2026-12-14 (front and back views side by side with the library, `d
 | 2026-12-14 | Student rig check, rig (Mixamo skeleton, walk included), Agree Gesture as the nod (action 25) | 01a27614-08d4…, -2f05…, -7259… | 9 | 100 |
 
 Accept check, 2026-12-14: bookstore (7,581 tri), student (4,166), cap (1,603), tote (1,904), mortarboard (1,704) all one mesh and read correctly; props trimmed to ~1,500 at compression; bookstore bottom face z-fights at y=0 (fix at compression). Radio tower and the six small props are built in code (Tarik, 13:33). Meshy work for Task 15 is complete; 100 credits left.
+| 2026-12-14 | Lecture hall second image-to-3D (t3-preview, 8,000 tri, n1 texture), same approved concept; first try had melted portico and speckled trim | 01a27689-8297… | 20 | 80 |

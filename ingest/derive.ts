@@ -30,6 +30,8 @@ function loadItems(): { items: Item[]; airplays: any[] } {
   const items: Item[] = [];
   const files = readdirSync(NORM).filter((f) => f.endsWith(".jsonl") && !f.endsWith(".passages.jsonl") && f !== "airplays.jsonl").sort();
   for (const f of files) items.push(...readJsonl<Item>(join(NORM, f)));
+  for (const i of items) if (!/^[a-z_0-9]+:.+/.test(i.id)) throw new Error(`Bad item id "${i.id}" (title "${i.title}"): empty after the source prefix. Fix it at ingest.`);
+  if (new Set(items.map((i) => i.id)).size !== items.length) throw new Error("Duplicate item ids in norm files");
   if (!files.some((f) => f === "youtube.jsonl")) log("WARN: youtube.jsonl not present yet; lecture hall derives nothing until it lands");
   if (!files.some((f) => f.startsWith("spotify_"))) log("WARN: no spotify_*.jsonl yet; the stacks derive nothing until it lands");
   const ap = join(NORM, "airplays.jsonl");
@@ -49,7 +51,7 @@ function tagInput(i: Item) {
 }
 const cleanTag = (t: unknown) => String(t).toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-async function tagAll(items: Item[], spend: Spend, cache: Cache): Promise<Map<string, string[]>> {
+export async function tagAll(items: Item[], spend: Spend, cache: Cache): Promise<Map<string, string[]>> {
   const tags = new Map<string, string[]>();
   const freq = new Map<string, number>();
   const todo: Item[] = [];
@@ -92,12 +94,16 @@ const sourceCounts = (ids: string[], by: Map<string, Item>) => {
 const SOURCE_NOUN: Record<string, string> = { github_star: "stars", github_repo: "repos", devpost: "entries", apple_purchase: "purchases", audible: "audiobooks", own_podcast: "episodes", rhythm_lab: "tracks", youtube: "videos" };
 const countText = (c: Record<string, number>) => Object.entries(c).sort((a, b) => b[1] - a[1]).map(([s, n]) => `${n} ${SOURCE_NOUN[s] ?? s}`).join(", ");
 
-async function buildCourses(items: Item[], tags: Map<string, string[]>, airplays: any[], by: Map<string, Item>, spend: Spend, cache: Cache): Promise<Course[]> {
+export async function buildCourses(items: Item[], tags: Map<string, string[]>, airplays: any[], by: Map<string, Item>, spend: Spend, cache: Cache): Promise<Course[]> {
   // Rhythm Lab themed specials: each one becomes a course.
+  // A track belongs only to the earliest special it aired in, so course totals never double count.
   const themes = new Map<string, Set<string>>();
-  for (const a of airplays) if (a.is_special && a.theme && by.has(a.track_item_id)) themes.set(a.theme, (themes.get(a.theme) ?? new Set()).add(a.track_item_id));
   const specialOf = new Map<string, string>();
-  for (const [theme, ids] of themes) for (const id of ids) if (!specialOf.has(id)) specialOf.set(id, theme);
+  for (const a of [...airplays].sort((x, y) => x.date.localeCompare(y.date))) {
+    if (!a.is_special || !a.theme || !by.has(a.track_item_id) || specialOf.has(a.track_item_id)) continue;
+    specialOf.set(a.track_item_id, a.theme);
+    themes.set(a.theme, (themes.get(a.theme) ?? new Set<string>()).add(a.track_item_id));
+  }
 
   const freq = new Map<string, number>();
   for (const i of items) if (!specialOf.has(i.id)) for (const t of tags.get(i.id) ?? []) freq.set(t, (freq.get(t) ?? 0) + 1);
@@ -164,7 +170,7 @@ const words = (s: string) => new Set((s.toLowerCase().match(/[a-z][a-z0-9]{3,}/g
 const DAY = 86_400_000;
 const READ_SOURCES = new Set(["github_star", "audible", "own_podcast", "youtube"]);
 
-async function readingLists(items: Item[], tags: Map<string, string[]>, by: Map<string, Item>, spend: Spend, cache: Cache) {
+export async function readingLists(items: Item[], tags: Map<string, string[]>, by: Map<string, Item>, spend: Spend, cache: Cache) {
   const repos = items.filter((i) => i.source === "github_repo");
   const pool0 = items.filter((i) => READ_SOURCES.has(i.source) || i.source.startsWith("spotify_"));
   const rows: { repo_id: string; item_ids: string[] }[] = [];
@@ -242,12 +248,15 @@ async function main() {
   // music: pairs (S9), countdown scores (S4), Apple matches (S8)
   const rl = items.filter((i) => i.source === "rhythm_lab");
   const purchases = items.filter((i) => i.source === "apple_purchase");
-  const pairs = pairPurchases(
+  const aired2026 = new Map<string, string>(); // first airplay in 2026, not the all-time first
+  for (const a of airplays) if (a.date.startsWith("2026") && (!aired2026.has(a.track_item_id) || a.date < aired2026.get(a.track_item_id)!)) aired2026.set(a.track_item_id, a.date);
+  const allPairs = pairPurchases(
     purchases.map((p) => ({ id: p.id, artist: String(p.meta.artist ?? ""), title: p.title, date: p.meta.purchase_date, precision: p.meta.date_precision === "month" ? "month" as const : "day" as const })),
-    rl.map((t) => ({ id: t.id, artist: String(t.meta.artist ?? ""), title: songTitle(t), firstAired: t.meta.first_aired ?? t.happened_at.slice(0, 10) })),
-  ).map((p) => ({ purchase_id: p.purchaseId, track_id: p.trackId, days: p.days, date_precision: p.datePrecision, purchase_date: by.get(p.purchaseId)!.meta.purchase_date, first_aired: by.get(p.trackId)!.meta.first_aired }));
+    rl.map((t) => ({ id: t.id, artist: String(t.meta.artist ?? ""), title: songTitle(t), firstAired: aired2026.get(t.id) ?? t.meta.first_aired ?? t.happened_at.slice(0, 10) })),
+  );
+  const pairs = allPairs.filter((p) => p.days >= 0).map((p) => ({ purchase_id: p.purchaseId, track_id: p.trackId, days: p.days, date_precision: p.datePrecision, purchase_date: by.get(p.purchaseId)!.meta.purchase_date, first_aired: aired2026.get(p.trackId) }));
   writeJsonl("pairs", pairs);
-  const boughtTracks = new Set(pairs.map((p) => p.track_id));
+  const boughtTracks = new Set(allPairs.map((p) => p.trackId)); // bought in 2026, whichever came first
   const top10 = scoreCountdown(rl.map((t) => ({ id: t.id, plays: Number(t.meta.plays_2026 ?? 0), bought: boughtTracks.has(t.id), firstAired: t.meta.first_aired }))).map((s, n) => ({ rank: n + 1, ...s }));
   writeJsonl("countdown_scores", top10);
 
@@ -285,4 +294,4 @@ async function main() {
   log(JSON.stringify(summary));
 }
 
-main().catch((e) => { log("FAILED:", (e as Error).message); process.exit(1); });
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) main().catch((e) => { log("FAILED:", (e as Error).message); process.exit(1); });
