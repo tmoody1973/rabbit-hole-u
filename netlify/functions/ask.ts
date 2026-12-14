@@ -22,7 +22,7 @@ const NOTHING = `root = TranscriptPage("Nothing on file", "Nothing on file for t
 export interface AskDeps { db: Db; call?: Call }
 export type AskResult = { status: 200; body: AskResponse } | { status: 400 | 422 | 502 | 500; body: { message: string } };
 
-const toReceipt = (r: any): Receipt => ({
+export const toReceipt = (r: any): Receipt => ({
   via: "Netlify AI Gateway", provider: r.provider, model: r.model, tokensIn: r.tokens_in, tokensOut: r.tokens_out,
   ms: r.ms, costUsd: Number(r.cost_usd), purpose: r.purpose, ...(r.purpose === "examine" ? { checkedBy: r.model } : {}),
 });

@@ -28,3 +28,56 @@ export interface Receipt {
   purpose: string;
   checkedBy?: string;
 }
+
+export interface Course {
+  id: string;
+  code: string;
+  title: string;
+  blurb: string | null;
+  itemIds: string[];
+  credits: number;
+}
+
+export interface CrateTrack {
+  itemId: string;
+  artist: string;
+  title: string;
+  firstAired: string;
+  newIn2026: boolean;
+  previewUrl: string | null;
+  artworkUrl: string | null;
+  appleUrl: string | null;
+  url: string;
+}
+
+export interface CommitteeSeat {
+  seat: string;
+  provider: string;
+  model: string;
+  report: string;
+  vote: string;
+}
+
+/** Rhythm Lab 2026 Wrapped, computed in SQL over airplays and rhythm_lab items. */
+export interface Wrapped {
+  shows: number;
+  plays: number;
+  tracks: number;
+  artistBillings: number;
+  firstDate: string | null;
+  lastDate: string | null;
+  newToShow: number;
+  returning: number;
+  /** New-to-the-show tracks whose first airplay was on a regular (non-special) show. */
+  newRegular: number;
+  topArtists: { artist: string; plays: number; shows: number }[];
+  debutCount: number;
+  debuts: { artist: string; plays: number }[];
+  releases: { artist: string; release: string; releaseDate: string; releaseType: string | null; tracks: number }[];
+  releaseCount: number;
+  releaseTracks: number;
+  labels: { label: string; tracks: number; artists: string[] }[];
+  /** Jan..Dec, tracks new to the show on regular shows, by month of first airplay. */
+  newByMonth: number[];
+  specials: { showId: string; date: string; title: string; theme: string | null; tracks: number; artists: number; artistNames: string[] }[];
+}
