@@ -36,7 +36,7 @@ def test_run_items_passages_and_filter(monkeypatch, tmp_path, capsys):
     a = items["youtube:vidA"]
     assert a["building"] == "lecture_hall" and a["happened_at"] == "2026-03-01T10:00:00Z"
     assert a["meta"] == {"channel": "Chan", "video_id": "vidA", "playlist": "AI/Coding Tutorials",
-                         "has_transcript": True}
+                         "has_transcript": True, "date_basis": "playlist_added"}
     ps = read(tmp_path / "youtube.passages.jsonl")
     pa = sorted((p for p in ps if p["item_id"] == "youtube:vidA"), key=lambda p: p["position"])
     assert pa[0]["position"] == 0 and len(pa) > 1

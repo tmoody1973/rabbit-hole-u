@@ -1,4 +1,8 @@
+import io
 import json
+import urllib.error
+
+import pytest
 
 import github
 
@@ -30,3 +34,31 @@ def test_run_filters_repos_and_stars(monkeypatch, tmp_path):
     stars = {i["id"]: i for i in rows("github_star.jsonl")}
     assert set(stars) == {"github_star:a/b", "github_star:c/d"}
     assert stars["github_star:c/d"]["meta"]["pre_2026"] is True and stars["github_star:a/b"]["building"] == "library"
+
+
+def _http(code):
+    return urllib.error.HTTPError("u", code, "m", {}, io.BytesIO(b""))
+
+
+def _raiser(exc):
+    def f(*a, **k):
+        raise exc
+    return f
+
+
+def test_fetch_readme_404_is_none_others_raise(monkeypatch):
+    monkeypatch.setattr(github.common, "http_get", _raiser(_http(404)))
+    assert github.fetch_readme("u/x") is None
+    for exc in (_http(500), _http(403), TimeoutError()):
+        monkeypatch.setattr(github.common, "http_get", _raiser(exc))
+        with pytest.raises(type(exc)):
+            github.fetch_readme("u/x")
+
+
+def test_missing_readme_gives_description_only(monkeypatch, tmp_path):
+    monkeypatch.setattr(github, "fetch_repos", lambda: [REPO])
+    monkeypatch.setattr(github, "fetch_readme", lambda n: None)
+    monkeypatch.setattr(github, "fetch_stars", lambda: [])
+    github.run(tmp_path)
+    ps = [json.loads(l) for l in (tmp_path / "github_repo.passages.jsonl").read_text().splitlines()]
+    assert len(ps) == 1 and "new" in ps[0]["body"]

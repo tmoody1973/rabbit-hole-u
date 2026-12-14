@@ -109,8 +109,9 @@ def run(out_dir=common.OUT_DIR, playlists=PLAYLISTS):
             cached = (common.CACHE_DIR / 'yt_transcripts' / f'{vid}.json').exists()
             segs = fetch_transcript(vid)
             time.sleep(0 if cached else 4)  # YouTube throttles fast clients
+            # happened_at = playlistItem publishedAt = when added to the playlist (the only 'added' date the API gives)
             meta = {"channel": d["channel"], "video_id": vid, "playlist": ptitle,
-                    "has_transcript": bool(segs)}
+                    "has_transcript": bool(segs), "date_basis": "playlist_added"}
             if common.era(e["added"]) == "pre_2026":
                 meta["pre_2026"] = True
             item = common.make_item(SOURCE, vid, "lecture_hall", e["title"],

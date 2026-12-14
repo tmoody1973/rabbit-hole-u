@@ -1,6 +1,7 @@
 """GitHub repos (workshop) and stars (library) -> items + passages."""
 import json
 import re
+import urllib.error
 
 import common
 
@@ -33,8 +34,10 @@ def fetch_readme(full_name):
     try:
         body, _ = common.http_get(f"{API}/repos/{full_name}/readme", _headers("application/vnd.github.raw+json"))
         return body
-    except Exception:  # 404: no README
-        return None
+    except urllib.error.HTTPError as e:
+        if e.code == 404:  # no README; anything else (429, 5xx, timeout) must fail the run
+            return None
+        raise
 
 
 def fetch_stars():

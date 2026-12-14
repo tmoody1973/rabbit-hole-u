@@ -26,7 +26,9 @@ def project_links(html):
 def parse_project(html, url):
     """-> dict(title, happened_at, hackathon, built_with, winner, prizes, text) ; happened_at None if absent."""
     s = BeautifulSoup(html, "html.parser")
-    times = sorted(t["datetime"] for t in s.select("time[datetime]"))
+    # submission date = the project's own update post (article.software-update), earliest one;
+    # <time> tags elsewhere (comments etc.) are ignored. Checked on rhythm-lab-selector and hakivo.
+    times = sorted(t["datetime"] for t in s.select("article.software-update time[datetime]"))
     happened = None
     if times:
         happened = datetime.fromisoformat(times[0]).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
