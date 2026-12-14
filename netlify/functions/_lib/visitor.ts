@@ -48,11 +48,11 @@ async function wait(db: Db): Promise<number> {
  * ponytail: a row that commits late can still be missed by a faster counter; the window is one statement wide.
  */
 async function takeSlot(db: Db, username: string): Promise<{ ok: true } | { ok: false; retryInSec: number }> {
-  const ins = await db.query("insert into enroll_log (username) values ($1) returning created_at, ctid::text as tid", [username]);
-  const { created_at, tid } = ins.rows[0];
+  const ins = await db.query("insert into enroll_log (username) values ($1) returning created_at::text as ts, ctid::text as tid", [username]);
+  const { ts, tid } = ins.rows[0]; // as text: a JS Date would drop the microseconds and the row would not rank itself
   const r = await db.query(
     "select count(*)::int rank from enroll_log where created_at > now() - interval '60 seconds' and (created_at, ctid) <= ($1::timestamptz, $2::tid)",
-    [created_at, tid],
+    [ts, tid],
   );
   if (r.rows[0].rank <= PER_MINUTE) return { ok: true };
   await db.query("delete from enroll_log where ctid = $1::tid", [tid]);
@@ -104,8 +104,9 @@ export async function enrollStatus(rawName: string, d: EnrollDeps): Promise<{ st
   if (!c) return { status: 404, body: { message: "Nobody by that name has enrolled yet." } };
   if (c.expired) return { status: 404, body: { message: "That campus has expired. Enroll again." } };
   if (c.status === "queued") {
+    // Promotion restarts created_at so the 30 minute sweep measures run time, not queue time.
     // Only one poller wins the claim, then it must also win a rate-limit slot or the campus goes back in the queue.
-    const won = await db.query("update campuses set status = 'enrolling' where id = $1 and status = 'queued' returning id", [c.id]);
+    const won = await db.query("update campuses set status = 'enrolling', created_at = now() where id = $1 and status = 'queued' returning id", [c.id]);
     if (won.rows[0]) {
       const slot = await takeSlot(db, username);
       if (!slot.ok) {

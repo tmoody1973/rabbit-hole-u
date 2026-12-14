@@ -59,6 +59,15 @@ describe("rate limit and reuse", () => {
     expect((await db.query<any>("select count(*)::int n from enroll_log")).rows[0].n).toBe(started.length); // queued ones gave their slot back
   });
 
+  it("counts itself and ties correctly with identical and microsecond timestamps", async () => {
+    // five rows already in the window: three share one timestamp with microseconds, two share another
+    await db.query<any>("insert into enroll_log (username, created_at) select 'x', now() - interval '10 seconds' + (case when g <= 3 then interval '123456 microseconds' else interval '654321 microseconds' end) from generate_series(1, 5) g");
+    const sixth = await enrollRequest({ username: "sixth" }, deps());
+    expect(sixth.body).toMatchObject({ status: "queued" });
+    expect(started).toHaveLength(0);
+    expect((await db.query<any>("select count(*)::int n from enroll_log")).rows[0].n).toBe(5);
+  });
+
   it("two pollers on two queued campuses cannot exceed the cap", async () => {
     for (let i = 1; i <= 4; i++) await enrollRequest({ username: `fill${i}` }, deps()); // 4 of 5 slots used
     await db.query<any>("insert into campuses (id, username, status) values ('q1', 'qa', 'queued'), ('q2', 'qb', 'queued')");
@@ -78,6 +87,13 @@ describe("rate limit and reuse", () => {
     expect((await enrollStatus("flaky", failing)).body).toMatchObject({ status: "error", error: "failed" });
     const again = await enrollRequest({ username: "flaky" }, deps());
     expect(again.body).toMatchObject({ status: "enrolling" });
+  });
+
+  it("restarts created_at when a queued campus is promoted, so a long queue is not swept as stuck", async () => {
+    await db.query<any>("insert into campuses (id, username, status, created_at, expires_at) values ('v_q', 'waiter', 'queued', now() - interval '45 minutes', now() + interval '7 days')");
+    expect((await enrollStatus("waiter", deps())).body).toMatchObject({ status: "enrolling" });
+    await expireVisitors(db);
+    expect((await db.query<any>("select status from campuses where id = 'v_q'")).rows[0].status).toBe("enrolling");
   });
 
   it("reports a campus past expires_at as expired (404)", async () => {
