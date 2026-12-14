@@ -4,7 +4,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { KeyboardControls } from "@react-three/drei";
 import { EffectComposer, SMAA, TiltShift2, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
-import type { BuildingId } from "../shared/types";
+import type { BuildingId, CommitteeSeat } from "../shared/types";
 import { BUILDINGS, growthStep } from "./layout";
 import { flyTo, getState, select, setHovered, setOutfit, setView, useApp, type Outfit, type ViewMode } from "../state/store";
 import { CameraRig, cameraStatus } from "./CameraRig";
@@ -14,6 +14,7 @@ import { Ground } from "./Ground";
 import { Lighting } from "./Lighting";
 import { Props } from "./Props";
 import { Students } from "./Students";
+import { Committee } from "./Committee";
 import { FirstPerson } from "./FirstPerson";
 import { KEY_MAP, WalkControls, walk, walkStatus } from "./WalkControls";
 import { tabsStatus } from "./Tabs";
@@ -30,6 +31,8 @@ export interface CampusProps {
   counts?: Partial<Record<BuildingId, number>>;
   /** The campus request failed: draw the buildings dim and say so, never lit as if loaded. */
   unavailable?: boolean;
+  /** Seated at the Registrar once a degree is granted (N6). */
+  committee?: CommitteeSeat[];
 }
 
 function Clock() {
@@ -67,7 +70,7 @@ const bridge = {
   },
 };
 
-export function Campus({ counts, unavailable = false }: CampusProps) {
+export function Campus({ counts, unavailable = false, committee = [] }: CampusProps) {
   const view = useApp((s) => s.view);
   const focused = useApp((s) => s.focused);
   const full = counts && (Object.fromEntries(IDS.map((id) => [id, counts[id] ?? 0])) as Record<BuildingId, number>);
@@ -118,6 +121,7 @@ export function Campus({ counts, unavailable = false }: CampusProps) {
       <ErrorBoundary fallback={null}>
         <Suspense fallback={null}>
           <Students />
+          {committee.length > 0 && <Committee seats={committee} />}
         </Suspense>
       </ErrorBoundary>
       <CameraRig />

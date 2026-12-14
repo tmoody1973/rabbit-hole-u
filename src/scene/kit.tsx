@@ -75,6 +75,8 @@ export const sceneStatus = {
   /** Walk clip speed of a student: pace over the clip's stride speed (1 when the rig has no measurable stride). */
   studentTimeScale: 1,
   tabs: false,
+  /** Examiners seated at the Registrar (N6). */
+  committee: 0,
 };
 
 export interface Item { p: V3; r?: number; s?: V3 | number; color?: string }

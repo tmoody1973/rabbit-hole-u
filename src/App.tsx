@@ -9,6 +9,8 @@ import { HoverCard } from "./panels/HoverCard";
 import { ViewSwitcher } from "./panels/ViewSwitcher";
 import { TouchStick } from "./panels/TouchStick";
 import { BuildingPanel } from "./panels/registry";
+import { SharedTranscript } from "./panels/TranscriptView";
+import { sharedTranscriptId } from "./state/route";
 import { ErrorBoundary, SceneUnavailable } from "./shared/ErrorBoundary";
 import { Button } from "@heroui/react";
 
@@ -24,12 +26,14 @@ export function App() {
           Object.entries(campus.data.buildings).map(([id, b]) => [id, b.count]),
         ) as Partial<Record<BuildingId, number>>)
       : undefined;
+  const shared = sharedTranscriptId();
+  if (shared) return <SharedTranscript pageId={shared} />; // a /t/<pageId> link opens the transcript, not the campus
   return (
     <>
       <KeyboardTargets />
       <div className="fixed inset-0">
         <ErrorBoundary fallback={<SceneUnavailable />}>
-          <Campus counts={counts} unavailable={campus.status === "error"} />
+          <Campus counts={counts} unavailable={campus.status === "error"} committee={campus.status === "data" && campus.data.degree ? campus.data.committee : undefined} />
         </ErrorBoundary>
       </div>
       {campus.status === "error" && (

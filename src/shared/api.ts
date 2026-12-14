@@ -119,3 +119,11 @@ export interface CampusPayload {
   audible?: AudibleStats;
 }
 // ---- end Task 21 additions ----
+
+// ---- Task 23 (panels lane) additions: optional so the server payload stays assignable. ----
+export interface PageResponse {
+  /** Not yet served by /api/page; a shared transcript falls back to the owner campus without it. */
+  campusId?: string;
+  campusName?: string;
+}
+// ---- end Task 23 additions ----
