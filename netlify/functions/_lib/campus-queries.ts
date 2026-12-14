@@ -108,6 +108,13 @@ function parseAudible(text: string | undefined): AudibleStats | undefined {
   return undefined;
 }
 
+/** A committee seat plus its gateway receipt (numbers only); the key is left out when the seat has none. */
+export type SeatReceipt = { provider: string; model: string; tokensIn: number; tokensOut: number; costUsd: number };
+const seatOf = (r: Rows[number]) => ({
+  seat: r.seat, provider: r.provider, model: r.model, report: r.report, vote: r.vote,
+  ...(r.rm ? { receipt: { provider: r.rp, model: r.rm, tokensIn: r.tokens_in, tokensOut: r.tokens_out, costUsd: Number(r.cost_usd) } satisfies SeatReceipt } : {}),
+});
+
 export async function loadCampus(db: Db, id: string): Promise<(CampusPayload & { audible?: AudibleStats }) | null> {
   let status: CampusPayload["status"] = "ready";
   if (id !== "owner") {
@@ -124,7 +131,8 @@ export async function loadCampus(db: Db, id: string): Promise<(CampusPayload & {
     all(db, "select kind, ref, text from prose where campus_id = $1 and kind in ('countdown','degree','audible')", p),
     all(db, "select coalesce(sum(cost_usd), 0)::float8 cost, count(distinct provider)::int providers, count(*)::int calls from receipts where campus_id = $1", p),
     all(db, "select name, items_added, applied_at from campus_migrations where campus_id = $1 order by applied_at, name", p),
-    all(db, "select seat, provider, model, report, vote from committee where campus_id = $1 order by ctid", p),
+    all(db, `select c.seat, c.provider, c.model, c.report, c.vote, r.provider rp, r.model rm, r.tokens_in, r.tokens_out, r.cost_usd
+      from committee c left join receipts r on r.id = c.receipt_id where c.campus_id = $1 order by c.ctid`, p),
     all(db, `select (array_agg(question order by created_at desc, id desc))[1] question, count(*)::int n from requests
       where campus_id = $1 and created_at > now() - interval '7 days' group by regexp_replace(normalized, E'^\\001[^\\001]*\\001', '') order by n desc, max(created_at) desc limit 5`, p),
     all(db, "select question, created_at from requests where campus_id = $1 order by created_at desc, id desc limit 5", p),
@@ -184,7 +192,7 @@ export async function loadCampus(db: Db, id: string): Promise<(CampusPayload & {
     wrapped: w, crate, pairs, countdown,
     colophon: { costUsd: cost[0].cost, providers: cost[0].providers, calls: cost[0].calls },
     migrations: { count: migs.length, list: migs.map((m) => ({ name: m.name, itemsAdded: m.items_added, appliedAt: iso(m.applied_at) })) },
-    committee: seats as CommitteeSeat[],
+    committee: seats.map(seatOf) as CommitteeSeat[],
     degree: deg("title") && deg("citation") ? { title: deg("title")!, citation: deg("citation")! } : null,
     requests: { top: top.map((t) => ({ question: t.question, n: t.n })), last5: last5.map((r) => ({ question: r.question, at: iso(r.created_at) })) },
     ...(audible ? { audible } : {}),
