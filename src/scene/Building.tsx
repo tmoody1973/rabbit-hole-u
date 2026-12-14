@@ -4,6 +4,7 @@ import { Html, useGLTF } from "@react-three/drei";
 import type { BuildingId } from "../shared/types";
 import { BUILDINGS, STEP_SCALE, type Step } from "./layout";
 import { ErrorBoundary } from "../shared/ErrorBoundary";
+import { groundY } from "./groundBase";
 import { OnAirSign } from "./OnAirSign";
 import { sceneStatus } from "./kit";
 
@@ -32,6 +33,8 @@ export const BASE_Y = 0.036;
 const LENS_GLOW = new THREE.Color("#FFD84D");
 /** Height of each GLB at step 1, measured once it loads; block stand-ins use a guess. */
 const heights: Partial<Record<BuildingId, number>> = {};
+/** Roof height at the building's current size step, for markers that sit above it. */
+export const roofHeight = (id: BuildingId, k: number) => (heights[id] ?? BUILDINGS[id].footprint[0] * 0.7) * k;
 
 /**
  * Per-building shader: pulls Meshy's browner bricks and roofs toward palette brick and slate so the seven read as
@@ -76,6 +79,22 @@ totalEmissiveRadiance += rhuWin + uGlowColor * uGlow * 0.35;`);
   mat.customProgramCacheKey = () => "rhu-building";
 }
 
+const vtx = new THREE.Vector3();
+/** Every vertex of `root` in world space, flat. */
+function worldVertices(root: THREE.Object3D): number[] {
+  const out: number[] = [];
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    const pos = m.isMesh && m.geometry.getAttribute("position");
+    if (!pos) return;
+    for (let i = 0; i < pos.count; i++) {
+      vtx.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      out.push(vtx.x, vtx.y, vtx.z);
+    }
+  });
+  return out;
+}
+
 function Model({ id, lit, glow = 0, opacity = 1 }: BuildingProps) {
   const { scene } = useGLTF(url(id), false, true);
   const spot = BUILDINGS[id];
@@ -102,9 +121,11 @@ function Model({ id, lit, glow = 0, opacity = 1 }: BuildingProps) {
     // Normalise: footprint width in x, base on the ground.
     const box = new THREE.Box3().setFromObject(root);
     const k = spot.footprint[0] / (box.max.x - box.min.x);
+    // Stand on the body, not on a low protrusion (see groundBase.ts).
+    const base = groundY(worldVertices(root));
     root.scale.setScalar(k);
-    root.position.set(-((box.max.x + box.min.x) / 2) * k, -box.min.y * k + BASE_Y, -((box.max.z + box.min.z) / 2) * k);
-    heights[id] = (box.max.y - box.min.y) * k;
+    root.position.set(-((box.max.x + box.min.x) / 2) * k, -base * k + BASE_Y, -((box.max.z + box.min.z) / 2) * k);
+    heights[id] = (box.max.y - base) * k;
     return { root, uniforms, mats };
   }, [scene, id, spot]);
 
