@@ -55,9 +55,11 @@ describe("callModel receipts", () => {
     expect([receipt.tokensIn, receipt.tokensOut, receipt.costUsd]).toEqual([40, 9, 0.000123]);
   });
 
-  it("throws on a model with no price rather than recording a made-up cost", async () => {
-    const create = vi.fn().mockResolvedValue({ content: [{ text: "x" }], usage: { input_tokens: 1, output_tokens: 1 } });
-    const { deps } = await setup({ anthropic: () => ({ messages: { create } }) as any });
+  it("unpriced model throws before the SDK call and writes no receipt", async () => {
+    const create = vi.fn();
+    const { db, deps } = await setup({ anthropic: () => ({ messages: { create } }) as any });
     await expect(callModel({ ...base, provider: "anthropic", model: "nope" }, deps)).rejects.toThrow(/price/i);
+    expect(create).not.toHaveBeenCalled();
+    expect((await db.query("select * from receipts")).rows).toHaveLength(0);
   });
 });

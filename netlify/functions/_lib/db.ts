@@ -1,4 +1,4 @@
 import { getDatabase } from "@netlify/database";
 
-// getDatabase() is lazy about connecting, so importing this is safe in tests.
+// getDatabase() throws on import outside Netlify (no database env), so tests must not import this file.
 export const { sql } = getDatabase();

@@ -105,6 +105,8 @@ async function run(o: CallOpts, c: GatewayClients): Promise<Raw> {
 
 export async function callModel(o: CallOpts, deps: GatewayDeps = {}): Promise<{ text: string; receipt: Receipt }> {
   const clients = { ...defaultClients, ...deps.clients };
+  // Fail before spending tokens: OpenRouter reports its own cost, every other provider needs a listed price.
+  if (o.provider !== "openrouter") costUsd(o.model, 0, 0);
   const t0 = Date.now();
   const raw = await run(o, clients);
   const ms = Date.now() - t0;
