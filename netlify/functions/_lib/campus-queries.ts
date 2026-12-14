@@ -90,7 +90,10 @@ const statusOf = (s: string | null): CampusPayload["status"] =>
   s === "ready" ? "ready" : s === "enrolling" || s === "queued" ? "enrolling" : "error";
 
 /** The whole campus payload, or null when the id is neither "owner" nor an enrolled visitor. */
-export async function loadCampus(db: Db, id: string): Promise<CampusPayload | null> {
+/** Same shape as CampusPayload["audible"] (src/shared/api.ts, panels lane); declared here until that field lands on this branch. */
+export type AudibleStats = { totalHours: number; byMonth: number[] };
+
+export async function loadCampus(db: Db, id: string): Promise<(CampusPayload & { audible?: AudibleStats }) | null> {
   let status: CampusPayload["status"] = "ready";
   if (id !== "owner") {
     const [row] = await all(db, "select status, coalesce(expires_at < now(), false) as dead from campuses where id = $1", [id]);
@@ -103,7 +106,7 @@ export async function loadCampus(db: Db, id: string): Promise<CampusPayload | nu
     all(db, "select id, code, title, blurb, item_ids, credits from courses where campus_id = $1 order by code", p),
     all(db, "select project_item_id, source_item_id from reading_lists where campus_id = $1", p),
     all(db, "select building, text from pa_lines where campus_id = $1 order by building, length(id), id", p),
-    all(db, "select kind, ref, text from prose where campus_id = $1 and kind in ('countdown','degree')", p),
+    all(db, "select kind, ref, text from prose where campus_id = $1 and kind in ('countdown','degree','audible')", p),
     all(db, "select coalesce(sum(cost_usd), 0)::float8 cost, count(distinct provider)::int providers, count(*)::int calls from receipts where campus_id = $1", p),
     all(db, "select name, items_added, applied_at from campus_migrations where campus_id = $1 order by applied_at, name", p),
     all(db, "select seat, provider, model, report, vote from committee where campus_id = $1 order by ctid", p),
@@ -157,6 +160,8 @@ export async function loadCampus(db: Db, id: string): Promise<CampusPayload | nu
     };
   });
 
+  const audibleRow = prose.find((r) => r.kind === "audible" && r.ref === "stats")?.text as string | undefined;
+  const audible = audibleRow ? (JSON.parse(audibleRow) as AudibleStats) : undefined;
   const deg = (k: string) => prose.find((r) => r.kind === "degree" && r.ref === k)?.text as string | undefined;
   return {
     buildings: buildings(items), courses, coursesByBuilding, trails,
@@ -167,6 +172,7 @@ export async function loadCampus(db: Db, id: string): Promise<CampusPayload | nu
     committee: seats as CommitteeSeat[],
     degree: deg("title") && deg("citation") ? { title: deg("title")!, citation: deg("citation")! } : null,
     requests: { top: top.map((t) => ({ question: t.question, n: t.n })), last5: last5.map((r) => ({ question: r.question, at: iso(r.created_at) })) },
+    ...(audible ? { audible } : {}),
     status,
   };
 }

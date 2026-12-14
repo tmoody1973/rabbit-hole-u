@@ -119,7 +119,16 @@ def source_statements(source, items, passages, airplays, extra):
     return stmts
 
 
-def derived_statements(derived):
+def audible_stats(norm):
+    """ingest/audible.py's audible_stats.json -> the campus payload's `audible` shape, or None."""
+    f = norm / "audible_stats.json" if norm else None
+    if not f or not f.exists():
+        return None
+    s = json.loads(f.read_text())
+    return {"totalHours": round(s["total_hours_2026"], 1),
+            "byMonth": [s["months"].get(f"2026-{m:02d}", 0) for m in range(1, 13)]}
+
+def derived_statements(derived, norm=None):
     stmts = []
     # receipts are not deleted: /api/ask books owner receipts at runtime and cached pages point at them
     for t in ("courses", "reading_lists", "pa_lines", "prose", "committee"):
@@ -153,6 +162,13 @@ def derived_statements(derived):
         stmts.append(insert("prose", {
             "id": q(f"{OWNER}:{p['kind']}:{p['key']}"), "campus_id": q(OWNER), "kind": q(p["kind"]),
             "ref": lit(ref), "text": q(p["text"]), "score": lit(p.get("score")),
+        }, key="id"))
+
+    stats = audible_stats(norm)
+    if stats:  # listening stats have no table either: prose kind 'audible', text is the JSON the payload serves
+        stmts.append(insert("prose", {
+            "id": q(f"{OWNER}:audible:stats"), "campus_id": q(OWNER), "kind": q("audible"), "ref": q("stats"),
+            "text": q(json.dumps(stats, separators=(",", ":"))), "score": "NULL",
         }, key="id"))
 
     receipts = read_jsonl(derived / "receipts.jsonl") or []
@@ -256,7 +272,7 @@ def build(norm, derived, mig, now=None, max_bytes=MAX_BYTES, log=print):
         if not any(s == want or s.startswith(want + "_") for s, _ in plans):
             log(f"skip {want}: no {want}*.jsonl in {norm}")
     if derived.exists():
-        plans.append(("derived", derived_statements(derived)))
+        plans.append(("derived", derived_statements(derived, norm)))
     else:
         log(f"skip derived: {derived} not found")
 

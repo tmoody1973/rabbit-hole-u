@@ -71,7 +71,7 @@ beforeAll(async () => {
   await db.query("insert into courses values ('owner:SOU 301','owner','SOU 301','Soul','blurb','{youtube:v1,rhythm_lab:t10,rhythm_lab:t12}',3)");
   await db.query("insert into reading_lists values ('github_repo:r1','youtube:v1','owner',1.0)");
   await db.query("insert into pa_lines values ('owner:workshop:1','owner','workshop','Line two','[]',1),('owner:workshop:10','owner','workshop','Line eleven','[]',1),('owner:library:1','owner','library','Quiet','[]',1)");
-  await db.query("insert into prose values ('owner:countdown:rank-1','owner','countdown','rhythm_lab:t10','Number one.',1),('owner:degree:title','owner','degree','title','Bachelor of Rabbit Holes',null),('owner:degree:citation','owner','degree','citation','For services.',null)");
+  await db.query("insert into prose values ('owner:countdown:rank-1','owner','countdown','rhythm_lab:t10','Number one.',1),('owner:degree:title','owner','degree','title','Bachelor of Rabbit Holes',null),('owner:degree:citation','owner','degree','citation','For services.',null),('owner:audible:stats','owner','audible','stats','{\"totalHours\":23.5,\"byMonth\":[0,0,0.012,0,10.137,0.178,6.372,5.428,0,0,0,1.387]}',null)");
   await db.query("insert into receipts (campus_id, purpose, provider, model, tokens_in, tokens_out, ms, cost_usd) values ('owner','a','anthropic','m',1,1,1,0.25),('owner','b','gemini','m',1,1,1,0.5),('owner','c','anthropic','m',1,1,1,0.125),('visitor1','z','openai','m',1,1,1,9)");
   await db.query("insert into campus_migrations (name, campus_id, items_added) values ('m1','owner',10),('m2','owner',5),('other','visitor1',1)");
   await db.query("insert into committee values ('owner','chair','anthropic','claude','report','yes',null)");
@@ -134,6 +134,14 @@ describe("GET /api/campus", () => {
     expect(c.crate).toHaveLength(c.buildings.station.count);
     expect(c.crate.find((t) => t.itemId === "rhythm_lab:t10")?.previewUrl).toBe("https://p.test/10.m4a");
     expect(c.status).toBe("ready");
+  });
+
+  it("B7: audible listening stats come from the stats prose row; visitor campuses get none", async () => {
+    const a = (c as CampusPayload & { audible?: { totalHours: number; byMonth: number[] } }).audible;
+    expect(a?.totalHours).toBe(23.5);
+    expect(a?.byMonth).toHaveLength(12);
+    expect(a?.byMonth[4]).toBe(10.137);
+    expect("audible" in (await campus("visitor1", { db }))!).toBe(false);
   });
 
   it("N4: requests.last5 and top update after a request is stored", async () => {

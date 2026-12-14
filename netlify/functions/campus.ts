@@ -1,11 +1,10 @@
 import type { Config } from "@netlify/functions";
-import type { CampusPayload } from "../../src/shared/api";
 import type { Db } from "./_lib/ctx";
 import { loadCampus } from "./_lib/campus-queries";
 
 export const config: Config = { path: "/api/campus" };
 
-export const campus = (id: string, { db }: { db: Db }): Promise<CampusPayload | null> => loadCampus(db, id);
+export const campus = (id: string, { db }: { db: Db }): ReturnType<typeof loadCampus> => loadCampus(db, id);
 
 export default async (req: Request): Promise<Response> => {
   if (req.method !== "GET") return Response.json({ message: "GET only." }, { status: 405 });
