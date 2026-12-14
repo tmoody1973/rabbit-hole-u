@@ -1,0 +1,205 @@
+import { Chip, Button } from "@heroui/react";
+import { createLibrary, defineComponent, type ComponentRenderer } from "@openuidev/react-lang";
+import { useEffect } from "react";
+import type { z } from "zod";
+import { audio } from "../shared/audio";
+import type { Source } from "../shared/types";
+import { flyTo } from "../state/store";
+import * as spec from "./spec";
+
+type P<C extends { props: z.ZodType }> = z.infer<C["props"]>;
+
+const SOURCE_BADGE: Record<Source, { label: string; cls: string }> = {
+  github_repo: { label: "Repo", cls: "bg-brick/15 text-brick" },
+  github_star: { label: "Star", cls: "bg-teal/15 text-teal" },
+  youtube: { label: "Video", cls: "bg-violet/15 text-violet" },
+  devpost: { label: "Project", cls: "bg-red/15 text-red" },
+  audible: { label: "Book", cls: "bg-green/15 text-green" },
+  spotify_episode: { label: "Episode", cls: "bg-gold/25 text-slate" },
+  spotify_track: { label: "Track", cls: "bg-gold/25 text-slate" },
+  own_podcast: { label: "Podcast", cls: "bg-gold/25 text-slate" },
+  apple_purchase: { label: "Purchase", cls: "bg-slate/15 text-slate" },
+  rhythm_lab: { label: "Rhythm Lab", cls: "bg-violet/15 text-violet" },
+};
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function SourceBadge({ source }: { source: Source }) {
+  const b = SOURCE_BADGE[source];
+  return (
+    <Chip size="sm" variant="soft" className={b.cls}>
+      <Chip.Label>{b.label}</Chip.Label>
+    </Chip>
+  );
+}
+
+const Heading = ({ children }: { children: React.ReactNode }) => (
+  <h3 className="font-heading text-lg font-bold text-ink">{children}</h3>
+);
+const Ext = ({ href, children, label }: { href?: string; children: React.ReactNode; label?: string }) =>
+  href ? (
+    <a href={href} target="_blank" rel="noreferrer" aria-label={label} className="underline decoration-ink/30 hover:decoration-ink">
+      {children}
+    </a>
+  ) : (
+    <>{children}</>
+  );
+
+const r = <C extends { props: z.ZodType }>(_: C, fn: ComponentRenderer<z.infer<C["props"]>>) => fn;
+
+// Props can be partial while a page streams; every renderer tolerates missing values.
+const R = {
+  TranscriptPage: r(spec.TranscriptPage, ({ props, renderNode }) => (
+    <section className="grid gap-4">
+      <h2 className="font-heading text-2xl font-bold">{props.title}</h2>
+      {props.answer && <p className="text-base leading-relaxed">{props.answer}</p>}
+      {renderNode(props.blocks)}
+    </section>
+  )),
+
+  ItemCard: r(spec.ItemCard, ({ props }) => (
+    <article data-item-id={props.itemId} className="rounded-2xl border border-gold/60 bg-white px-4 py-3">
+      <div className="flex items-center justify-between gap-3">
+        {props.source && <SourceBadge source={props.source} />}
+        <span className="text-xs text-slate">{props.date}</span>
+      </div>
+      <p className="mt-2 font-semibold">
+        <Ext href={props.url}>{props.title}</Ext>
+      </p>
+      {props.excerpt && <p className="mt-1 text-sm text-slate">{props.excerpt}</p>}
+    </article>
+  )),
+
+  StatRow: r(spec.StatRow, ({ props }) => (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {(props.stats ?? []).map((s, i) => (
+        <div
+          key={i}
+          data-item-id={s.itemId}
+          className={["bg-violet/15", "bg-teal/15", "bg-brick/15", "bg-gold/25"][i % 4] + " rounded-2xl px-4 py-3"}
+        >
+          <div className="font-heading text-2xl font-bold">{s.value}</div>
+          <div className="text-xs text-slate">{s.label}</div>
+        </div>
+      ))}
+    </div>
+  )),
+
+  Syllabus: r(spec.Syllabus, ({ props, renderNode }) => (
+    <div className="grid gap-2">
+      <Heading>{props.title}</Heading>
+      {renderNode(props.items)}
+    </div>
+  )),
+
+  LectureMoment: r(spec.LectureMoment, ({ props }) => (
+    <blockquote data-item-id={props.itemId} className="rounded-2xl border border-violet/30 bg-violet/10 px-4 py-3">
+      <p className="text-xs font-bold tracking-wide text-violet uppercase">The moment it clicked</p>
+      <p className="mt-1 italic">{props.quote}</p>
+      <p className="mt-1 text-xs text-slate">
+        <Ext href={props.url}>{props.videoTitle}</Ext>
+      </p>
+    </blockquote>
+  )),
+
+  ProjectBench: r(spec.ProjectBench, ({ props, renderNode }) => (
+    <div data-item-id={props.itemId} className="grid gap-2 rounded-2xl border border-teal/40 bg-teal/5 p-4">
+      <Heading>{props.name}</Heading>
+      <p className="text-sm text-slate">{props.blurb}</p>
+      {renderNode(props.reading)}
+    </div>
+  )),
+
+  TimelineStrip: r(spec.TimelineStrip, ({ props }) => (
+    <ol className="grid grid-cols-6 gap-2 sm:grid-cols-12">
+      {MONTHS.map((m, i) => {
+        const here = (props.entries ?? []).filter((e) => e.month === i + 1);
+        return (
+          <li key={m} className="rounded-lg bg-white px-2 py-1 text-center text-xs">
+            <div className="font-semibold text-slate">{m}</div>
+            {here.map((e) => (
+              <div key={e.itemId} data-item-id={e.itemId} className="truncate text-ink" title={e.label}>
+                {e.label}
+              </div>
+            ))}
+          </li>
+        );
+      })}
+    </ol>
+  )),
+
+  TopList: r(spec.TopList, ({ props }) => (
+    <div className="grid gap-2">
+      <Heading>{props.title}</Heading>
+      <ol className="grid gap-2">
+        {(props.entries ?? []).map((e, i) => (
+          <li key={e.itemId} data-item-id={e.itemId} className="flex gap-3 rounded-2xl bg-white px-4 py-3">
+            <span className="font-heading text-xl font-bold text-brick">{i + 1}</span>
+            <span>
+              <span className="font-semibold">{e.label}</span>
+              <span className="block text-sm text-slate">{e.reason}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )),
+
+  CourseCard: r(spec.CourseCard, ({ props }) => (
+    <article data-item-id={props.itemId} className="rounded-2xl border border-teal/50 bg-white px-4 py-3">
+      <p className="text-xs font-bold text-teal">{props.code}</p>
+      <Heading>{props.title}</Heading>
+      <p className="mt-1 text-sm text-slate">{props.blurb}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {(props.counts ?? []).map((c) => (
+          <span key={c.source} className="text-xs text-slate">
+            {c.count} {SOURCE_BADGE[c.source]?.label.toLowerCase()}
+          </span>
+        ))}
+      </div>
+    </article>
+  )),
+
+  TrackPreview: r(spec.TrackPreview, ({ props }) => (
+    <div data-item-id={props.itemId} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3">
+      {props.artworkUrl && <img src={props.artworkUrl} alt="" className="size-14 rounded-lg object-cover" />}
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold">{props.title}</p>
+        <p className="truncate text-sm text-slate">{props.artist}</p>
+        <p className="text-xs text-slate">
+          Preview from Apple Music ·{" "}
+          <Ext href={props.fullUrl} label="Full track on Apple Music">
+            full track
+          </Ext>
+        </p>
+      </div>
+      {props.previewUrl && (
+        <Button size="sm" variant="secondary" onPress={() => audio.play(props.previewUrl!)}>
+          Play preview
+        </Button>
+      )}
+    </div>
+  )),
+
+  FlyTo: r(spec.FlyTo, ({ props }) => <FlyToEffect building={props.building} />),
+};
+
+function FlyToEffect({ building }: { building?: P<typeof spec.FlyTo>["building"] }) {
+  useEffect(() => {
+    if (building) flyTo(building);
+  }, [building]);
+  return null;
+}
+
+export const library = createLibrary({
+  id: "rhu",
+  root: "TranscriptPage",
+  components: spec.specComponents.map((c) =>
+    defineComponent({
+      name: c.name,
+      description: c.description,
+      props: c.props,
+      component: R[c.name as keyof typeof R] as ComponentRenderer<any>,
+    }),
+  ),
+});
