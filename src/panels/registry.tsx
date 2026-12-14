@@ -3,6 +3,7 @@ import { BUILDINGS } from "../scene/layout";
 import type { CampusPayload, RequestState } from "../shared/api";
 import type { BuildingId } from "../shared/types";
 import { select, useApp } from "../state/store";
+import { BookstorePanel } from "./BookstorePanel";
 import { LecturePanel } from "./LecturePanel";
 import { LibraryPanel } from "./LibraryPanel";
 import { AsyncBody, PanelShell } from "./PanelShell";
@@ -29,6 +30,8 @@ export function BuildingPanel({ state }: { state: RequestState<CampusPayload> })
   const selected = useApp((s) => s.selected);
   if (!selected) return null;
   const close = () => select(null);
+  // The shop holds no year data, so it opens even while the campus payload loads or fails.
+  if (selected === "bookstore") return <BookstorePanel onClose={close} />;
   const Panel = PANELS[selected];
   const label = BUILDINGS[selected].label;
   if (state.status === "data" && Panel) return <Panel data={state.data} onClose={close} />;

@@ -4,6 +4,8 @@ import { safeStorage } from "../shared/safeStorage";
 
 export type MerchId = "crewneck" | "hoodie" | "tee" | "cap" | "tote" | "mug" | "sticker";
 export type Outfit = MerchId | null;
+/** The four sweater colours Tabs can wear (K3). */
+export type SweaterColor = "teal" | "brick" | "cream" | "ink";
 export type Lens =
   | { kind: "off" }
   | { kind: "course"; courseId: string }
@@ -22,13 +24,15 @@ export interface AppState {
   view: ViewMode;
   towerUntil: number;
   outfit: Outfit;
+  /** Colour of the worn sweater; only read when `outfit` is a crewneck, hoodie or tee. */
+  outfitColor: SweaterColor;
   tourStep: number;
   /** Camera request; `nonce` makes repeat flights to the same building distinct. */
   flight: { building: BuildingId; nonce: number } | null;
   toast: string | null;
 }
 
-const K = { visited: "rhu.visited", outfit: "rhu.outfit", tour: "rhu.tour" } as const;
+const K = { visited: "rhu.visited", outfit: "rhu.outfit", outfitColor: "rhu.outfitColor", tour: "rhu.tour" } as const;
 
 const initial = (): AppState => ({
   selected: null,
@@ -40,6 +44,7 @@ const initial = (): AppState => ({
   view: "orbit",
   towerUntil: 0,
   outfit: safeStorage.getJson<Outfit>(K.outfit, null),
+  outfitColor: safeStorage.getJson<SweaterColor>(K.outfitColor, "teal"),
   tourStep: safeStorage.getJson<number>(K.tour, 0),
   flight: null,
   toast: null,
@@ -83,6 +88,15 @@ export const lightTower = (ms: number) => set({ towerUntil: Date.now() + ms });
 export const setOutfit = (outfit: Outfit) => {
   safeStorage.setJson(K.outfit, outfit);
   set({ outfit });
+};
+export const setOutfitColor = (outfitColor: SweaterColor) => {
+  safeStorage.setJson(K.outfitColor, outfitColor);
+  set({ outfitColor });
+};
+/** Back to bare Tabs in the default teal sweater. */
+export const resetOutfit = () => {
+  setOutfitColor("teal");
+  setOutfit(null);
 };
 export const setTourStep = (tourStep: number) => {
   safeStorage.setJson(K.tour, tourStep);
