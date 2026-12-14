@@ -1,18 +1,33 @@
 import { useState } from "react";
+import type { BuildingId } from "./shared/types";
+import { getCampus, useRequest } from "./shared/api";
 import { AboutPanel } from "./panels/AboutPanel";
 import { ToastHost } from "./panels/Toast";
+import { Campus } from "./scene/Campus";
 
-// Shell only: the 3D scene (Task 15+) mounts behind the panels.
+// The 3D campus fills the screen; the shell's panels float above it.
 export function App() {
   const [aboutOpen, setAboutOpen] = useState(false);
+  const campus = useRequest(() => getCampus("owner"));
+  const counts =
+    campus.status === "data"
+      ? (Object.fromEntries(
+          Object.entries(campus.data.buildings).map(([id, b]) => [id, b.count]),
+        ) as Partial<Record<BuildingId, number>>)
+      : undefined;
   return (
-    <main className="min-h-screen p-8">
-      <h1 className="font-heading text-4xl font-bold">Rabbit Hole U</h1>
-      <button className="mt-4 underline" onClick={() => setAboutOpen(true)}>
-        About
-      </button>
+    <>
+      <div className="fixed inset-0">
+        <Campus counts={counts} />
+      </div>
+      <main className="pointer-events-none relative z-10 p-6">
+        <h1 className="font-heading text-3xl font-bold">Rabbit Hole U</h1>
+        <button className="pointer-events-auto mt-2 underline" onClick={() => setAboutOpen(true)}>
+          About
+        </button>
+      </main>
       {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} />}
       <ToastHost />
-    </main>
+    </>
   );
 }

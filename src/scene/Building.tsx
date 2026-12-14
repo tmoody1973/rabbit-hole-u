@@ -1,0 +1,167 @@
+import { Suspense, useEffect, useMemo } from "react";
+import * as THREE from "three";
+import { Html, useGLTF } from "@react-three/drei";
+import type { BuildingId } from "../shared/types";
+import { BUILDINGS, STEP_SCALE, type Step } from "./layout";
+import { sceneStatus } from "./kit";
+
+export interface BuildingProps {
+  id: BuildingId;
+  step: Step;
+  /** Lit windows when the building has data (C3). */
+  lit: boolean;
+  /** Shown under a dim building, e.g. "not enrolled". */
+  dimLabel?: string;
+  /** Lens highlight, 0 to 1 (U6). */
+  glow?: number;
+  /** A ghosted building shows this line instead of its contents (Time lens: "opens in May"). */
+  ghost?: string;
+  opacity?: number;
+}
+
+const url = (id: BuildingId) => `/models/${id}.glb`;
+/** Lift above the forecourt so bottom faces never z-fight (bookstore fix from the asset review). */
+export const BASE_Y = 0.036;
+const LENS_GLOW = new THREE.Color("#FFD84D");
+/** The lecture hall's portico sits on a corner, diagonal to the body; a quarter turn puts it toward the south-east walk. */
+const MODEL_YAW: Partial<Record<BuildingId, number>> = { lecture_hall: Math.PI / 2 };
+
+/** Height of each GLB at step 1, measured once it loads; block stand-ins use a guess. */
+const heights: Partial<Record<BuildingId, number>> = {};
+
+/**
+ * Per-building shader: pulls Meshy's browner bricks and roofs toward palette brick and slate so the seven read as
+ * one campus, lights or darkens the window panes, and dims the whole building when it has no data.
+ */
+function patch(mat: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>) {
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u);
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", `#include <common>
+uniform float uLit; uniform float uGlow; uniform vec3 uGlowColor; uniform float uBlueWin;
+vec3 rhuWin = vec3(0.0);`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+{
+  vec3 c = diffuseColor.rgb;
+  float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+  float sat = (mx - mn) / max(mx, 1e-4);
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float gr = c.g / max(c.r, 1e-3);
+  // Gold window panes: warm, saturated, bright.
+  float win = smoothstep(0.32, 0.45, gr) * smoothstep(0.6, 0.8, sat) * smoothstep(0.3, 0.5, c.r) * step(c.b, c.g * 0.5);
+  // The library paints its panes blue: lighter than the navy roof.
+  win = max(win, uBlueWin * step(c.r + 0.04, c.b) * smoothstep(0.06, 0.1, lum) * smoothstep(0.25, 0.4, sat));
+  // Brick: red-dominant, saturated, not a window.
+  float brick = (1.0 - smoothstep(0.32, 0.42, gr)) * smoothstep(0.35, 0.55, sat) * step(c.b, c.g + 0.06) * (1.0 - win);
+  // Roof: blue-leaning or grey and dark.
+  float roof = clamp(step(c.r + 0.01, c.b) + (1.0 - smoothstep(0.12, 0.3, sat)) * (1.0 - smoothstep(0.05, 0.2, lum)), 0.0, 1.0) * (1.0 - win);
+  vec3 brickT = vec3(0.485, 0.098, 0.050), slateT = vec3(0.050, 0.078, 0.095);
+  c = mix(c, brickT * clamp(lum / 0.17, 0.6, 1.5), brick * 0.6);
+  c = mix(c, slateT * clamp(lum / 0.075, 0.95, 1.6), roof * 0.7);
+  vec3 warm = vec3(1.0, 0.72, 0.28);
+  c = mix(c, uLit > 0.5 ? warm : vec3(0.03, 0.04, 0.06), win * 0.85);
+  rhuWin = warm * win * uLit * 0.9;
+  // No data: desaturate and darken.
+  float g = dot(c, vec3(0.3, 0.59, 0.11));
+  c = mix(mix(c, vec3(g), 0.55) * 0.62, c, uLit);
+  diffuseColor.rgb = c;
+}`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+totalEmissiveRadiance += rhuWin + uGlowColor * uGlow * 0.35;`);
+  };
+  mat.customProgramCacheKey = () => "rhu-building";
+}
+
+function Model({ id, lit, glow = 0, opacity = 1 }: BuildingProps) {
+  const { scene } = useGLTF(url(id), false, true);
+  const spot = BUILDINGS[id];
+  const { root, uniforms, mats } = useMemo(() => {
+    const model = scene.clone(true);
+    model.rotation.y = MODEL_YAW[id] ?? 0;
+    const root = new THREE.Group().add(model);
+    root.updateMatrixWorld(true);
+    const uniforms = {
+      uLit: { value: 1 }, uGlow: { value: 0 }, uGlowColor: { value: LENS_GLOW }, uBlueWin: { value: id === "library" ? 1 : 0 },
+    };
+    const mats: THREE.MeshStandardMaterial[] = [];
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = m.receiveShadow = true;
+      const mat = (m.material as THREE.MeshStandardMaterial).clone();
+      // Keep Meshy's double-sided flag: its winding is inconsistent, and front faces alone drop the porticoes.
+      mat.roughness = 0.85;
+      patch(mat, uniforms);
+      mat.userData.rhu = uniforms; // lets look/eval flip lit and glow
+      m.material = mat;
+      mats.push(mat);
+    });
+    // Normalise: footprint width in x, base on the ground.
+    const box = new THREE.Box3().setFromObject(root);
+    const k = spot.footprint[0] / (box.max.x - box.min.x);
+    root.scale.setScalar(k);
+    root.position.set(-((box.max.x + box.min.x) / 2) * k, -box.min.y * k + BASE_Y, -((box.max.z + box.min.z) / 2) * k);
+    heights[id] = (box.max.y - box.min.y) * k;
+    return { root, uniforms, mats };
+  }, [scene, id, spot]);
+
+  useEffect(() => {
+    uniforms.uLit.value = lit ? 1 : 0;
+    uniforms.uGlow.value = glow;
+    for (const m of mats) {
+      m.transparent = opacity < 1;
+      m.opacity = opacity;
+      m.depthWrite = opacity >= 1;
+    }
+  }, [uniforms, mats, lit, glow, opacity]);
+
+  useEffect(() => {
+    sceneStatus.models[id] = true;
+    return () => void (sceneStatus.models[id] = false);
+  }, [id]);
+
+  return <primitive object={root} />;
+}
+
+/** Brick box with a slate roof, drawn until the GLB arrives (first view under 3 s). */
+function Stand({ id }: { id: BuildingId }) {
+  const [w, d] = BUILDINGS[id].footprint;
+  const h = w * 0.45;
+  return (
+    <group>
+      <mesh position={[0, h / 2 + BASE_Y, 0]} castShadow receiveShadow>
+        <boxGeometry args={[w * 0.92, h, d * 0.92]} />
+        <meshStandardMaterial color="#B9583F" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, h + BASE_Y + w * 0.12, 0]} rotation={[0, Math.PI / 4, 0]} scale={[w * 0.68, w * 0.24, d * 0.68]} castShadow>
+        <coneGeometry args={[1, 1, 4]} />
+        <meshStandardMaterial color="#3F4F57" roughness={0.9} flatShading />
+      </mesh>
+    </group>
+  );
+}
+
+export function Building(props: BuildingProps) {
+  const { id, step, dimLabel, ghost, lit } = props;
+  const spot = BUILDINGS[id];
+  const k = STEP_SCALE[step];
+  const label = ghost ?? (!lit ? dimLabel : undefined);
+  return (
+    <group name={`building-${id}`} position={[spot.pos[0], 0, spot.pos[1]]} rotation={[0, spot.rot, 0]}>
+      <group scale={k}>
+        <Suspense fallback={<Stand id={id} />}>
+          <Model {...props} />
+        </Suspense>
+      </group>
+      {label && (
+        <Html position={[0, (heights[id] ?? spot.footprint[0] * 0.7) * k + 0.8, 0]} center zIndexRange={[5, 0]}>
+          <span className="pointer-events-none whitespace-nowrap rounded-full bg-ink/80 px-3 py-1 font-sans text-xs text-paper">
+            {label}
+          </span>
+        </Html>
+      )}
+    </group>
+  );
+}
+
+export const preloadBuildings = (ids: BuildingId[]) => ids.forEach((id) => useGLTF.preload(url(id), false, true));
