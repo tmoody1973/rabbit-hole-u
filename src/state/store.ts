@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { BuildingId } from "../shared/types";
 import { safeStorage } from "../shared/safeStorage";
+import type { AskResponse } from "../shared/api";
 
 export type MerchId = "crewneck" | "hoodie" | "tee" | "cap" | "tote" | "mug" | "sticker";
 export type Outfit = MerchId | null;
@@ -24,6 +25,10 @@ export interface AppState {
   trailStop: number | null;
   view: ViewMode;
   towerUntil: number;
+  /** A voice session is live (S3): the tower beacon stays lit for as long as it is. */
+  onAir: boolean;
+  /** The page the voice agent last pulled up; shown by the ON AIR card until dismissed. */
+  page: AskResponse | null;
   outfit: Outfit;
   tourStep: number;
   /** The 90 second guided tour is running (C4). */
@@ -46,6 +51,8 @@ const initial = (): AppState => ({
   trailStop: null,
   view: "orbit",
   towerUntil: 0,
+  onAir: false,
+  page: null,
   outfit: safeStorage.getJson<Outfit>(K.outfit, null),
   tourStep: safeStorage.getJson<number>(K.tour, 0),
   touring: false,
@@ -94,6 +101,11 @@ export const setTrailWalking = (trailWalking: boolean) => set({ trailWalking, ..
 export const setTrailStop = (trailStop: number | null) => set({ trailStop });
 export const setView = (view: ViewMode) => set({ view });
 export const lightTower = (ms: number) => set({ towerUntil: Date.now() + ms });
+export const setOnAir = (onAir: boolean) => {
+  if (state.onAir !== onAir) set({ onAir });
+};
+export const showPage = (page: AskResponse) => set({ page });
+export const clearPage = () => set({ page: null });
 export const setOutfit = (outfit: Outfit) => {
   safeStorage.setJson(K.outfit, outfit);
   set({ outfit });

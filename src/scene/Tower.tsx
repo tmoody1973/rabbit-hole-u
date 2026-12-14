@@ -53,8 +53,9 @@ export function Tower() {
   const beacon = useRef<THREE.MeshStandardMaterial>(null);
   const halo = useRef<THREE.Mesh>(null);
   const towerUntil = useApp((s) => s.towerUntil);
+  const onAir = useApp((s) => s.onAir);
   useFrame(({ clock }) => {
-    const t = clock.elapsedTime, live = Date.now() < towerUntil;
+    const t = clock.elapsedTime, live = onAir || Date.now() < towerUntil;
     const on = live ? 0.5 + 0.5 * Math.sin(t * 9) : Math.sin(t * 2.4) > 0.2 ? 1 : 0.08;
     if (beacon.current) beacon.current.emissiveIntensity = 0.4 + on * 3.2;
     if (halo.current) {

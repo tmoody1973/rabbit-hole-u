@@ -1,0 +1,102 @@
+import { lookup, MAX_SESSION_MS, MIC_DENIED, openSession, type Session, type VoiceHandlers, type VoiceSession } from "./session";
+import { startSpeechFallback } from "./speechFallback";
+
+export { MAX_SESSION_MS, MIC_DENIED };
+export type { VoiceHandlers, VoiceSession, VoiceState } from "./session";
+
+const CALLS = "https://api.openai.com/v1/realtime/calls";
+const OFF = "The station could not go on air. Type your question below.";
+const TOOL = "ask_registrar";
+
+/**
+ * Starts an ON AIR session (S2). Call it only from a click handler (M11): the microphone request is the first
+ * thing it does, inside the gesture. The tool schema and the DJ's instructions are set when the server mints the
+ * secret (netlify/functions/voice-token.ts), so the client sends no session.update.
+ */
+export async function startVoice(h: VoiceHandlers): Promise<VoiceSession> {
+  const s = openSession(h);
+  const handle = { stop: s.stop };
+  let mic: MediaStream;
+  try {
+    mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    s.fail(MIC_DENIED);
+    return handle;
+  }
+  const releaseMic = () => mic.getTracks().forEach((t) => t.stop());
+  s.onCleanup(releaseMic);
+  try {
+    await connect(h, s, mic, releaseMic);
+  } catch (e) {
+    console.error("voice failed", e);
+    s.fail(OFF);
+  }
+  return handle;
+}
+
+async function connect(h: VoiceHandlers, s: Session, mic: MediaStream, releaseMic: () => void): Promise<void> {
+  const tokenRes = await fetch("/api/voice-token", { method: "POST" });
+  const token = (await tokenRes.json().catch(() => ({}))) as { value?: string; message?: string };
+  if (s.done) return;
+  if (tokenRes.status === 503) {
+    // No OPENAI_REALTIME_KEY on the server (S7): hand this session to browser speech.
+    releaseMic();
+    await startSpeechFallback(h, s);
+    return;
+  }
+  if (!tokenRes.ok || !token.value) return s.fail(token.message ?? OFF);
+
+  const pc = new RTCPeerConnection();
+  s.onCleanup(() => pc.close());
+  const audio = document.createElement("audio");
+  audio.autoplay = true;
+  s.onCleanup(() => (audio.srcObject = null));
+  pc.ontrack = (e) => {
+    audio.srcObject = e.streams[0];
+    void audio.play?.()?.catch(() => {});
+  };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === "failed" || pc.connectionState === "disconnected") s.fail(OFF);
+  };
+  mic.getTracks().forEach((t) => pc.addTrack(t, mic));
+
+  const dc = pc.createDataChannel("oai-events");
+  s.onCleanup(() => dc.close());
+  const seen = new Set<string>();
+  const send = (o: unknown) => dc.send(JSON.stringify(o));
+  dc.addEventListener("open", () => s.live());
+  dc.addEventListener("message", (e) => void onEvent((e as MessageEvent).data));
+
+  async function onEvent(raw: unknown) {
+    let ev: { type?: string; name?: string; call_id?: string; arguments?: string };
+    try {
+      ev = JSON.parse(String(raw));
+    } catch {
+      return;
+    }
+    if (ev.type !== "response.function_call_arguments.done" || ev.name !== TOOL || !ev.call_id) return;
+    if (seen.has(ev.call_id)) return; // the same call can be announced twice; answer it once
+    seen.add(ev.call_id);
+    let question = "";
+    try {
+      question = String(JSON.parse(ev.arguments ?? "{}").question ?? "").trim();
+    } catch {
+      /* fall through to the apology below */
+    }
+    const output = question ? await lookup(h, question) : "I didn't catch the question.";
+    if (s.done) return;
+    send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: ev.call_id, output } });
+    send({ type: "response.create" });
+  }
+
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  const res = await fetch(CALLS, {
+    method: "POST",
+    body: offer.sdp,
+    headers: { Authorization: `Bearer ${token.value}`, "Content-Type": "application/sdp" },
+  });
+  if (s.done) return;
+  if (!res.ok) return s.fail(OFF);
+  await pc.setRemoteDescription({ type: "answer", sdp: await res.text() });
+}
