@@ -47,7 +47,7 @@ export function StatusStrip({ counts, className = "" }: { counts: Counts; classN
  * The top bar: readable title on paper (it used to sit on the trees), the line under it naming the lens, the
  * desktop strip, and `children` (About) on the right. On phones it shrinks to a title card, as on the phone board.
  */
-export function CampusHeader({ counts, courses, children }: { counts: Counts; courses?: Pick<Course, "id" | "title">[]; children?: ReactNode }) {
+export function CampusHeader({ counts, courses, children }: { counts: Counts; courses?: (Pick<Course, "id" | "title"> & { code?: string })[]; children?: ReactNode }) {
   const lens = useApp((s) => s.lens);
   const line = lensLine(lens, courses);
   return (

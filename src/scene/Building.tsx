@@ -133,6 +133,8 @@ function Model({ id, lit, glow = 0, opacity = 1 }: BuildingProps) {
     uniforms.uLit.value = lit ? 1 : 0;
     uniforms.uGlow.value = glow;
     for (const m of mats) {
+      // Crossing 1 flips the shader's OPAQUE define, so the program has to be rebuilt (lens and trail dimming, U5/U6).
+      if (m.transparent !== opacity < 1) m.needsUpdate = true;
       m.transparent = opacity < 1;
       m.opacity = opacity;
       m.depthWrite = opacity >= 1;

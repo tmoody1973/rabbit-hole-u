@@ -24,7 +24,7 @@ const textOn = (hex: string) => {
  * opened, plus "[N] wins" above the trophy case roof. Plain DOM over the canvas (see `BadgeProjector`), so they stay
  * the same size at every orbit zoom. Hidden in first person. Decorative: the building buttons carry the names.
  */
-export function BadgeLabels({ counts }: { counts?: Partial<Record<BuildingId, number>> }) {
+export function BadgeLabels({ counts, bars }: { counts?: Partial<Record<BuildingId, number>>; bars?: Partial<Record<BuildingId, number>> }) {
   const view = useApp((s) => s.view);
   const visited = useApp((s) => s.visited);
   if (view === "first") return null;
@@ -44,6 +44,11 @@ export function BadgeLabels({ counts }: { counts?: Partial<Record<BuildingId, nu
             {n !== undefined && (
               <span data-count style={{ background: b.color, color: textOn(b.color) }} className="rounded-full border-2 border-paper px-2 py-0.5 font-bold shadow">
                 {n}
+              </span>
+            )}
+            {bars?.[id] !== undefined && (
+              <span data-bar={id} className="absolute top-full left-1/2 mt-0.5 h-1.5 w-20 -translate-x-1/2 rounded-full border border-ink/40 bg-paper">
+                <span className="block h-full rounded-full" style={{ width: `${(bars[id] ?? 0) * 100}%`, background: b.color }} />
               </span>
             )}
           </span>

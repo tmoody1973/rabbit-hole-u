@@ -44,12 +44,15 @@ export const walk = {
   atDoor: null as BuildingId | null,
   /** "Walk there with Tabs": the building asked for, and the waypoints still to go (autopilot). */
   request: null as BuildingId | null,
+  /** Walking the trail (U5): arriving at a door must not open the building and close the Workshop panel. */
+  quiet: false,
   goal: null as BuildingId | null,
   route: [] as V2[],
 };
 
 /** Send Tabs to a building's door in the walking view; it opens the building on arrival (U4). */
-export function walkTo(id: BuildingId) {
+export function walkTo(id: BuildingId, quiet = false) {
+  walk.quiet = quiet;
   walk.request = id;
   walk.goal = null;
   walk.route = [];
@@ -119,7 +122,7 @@ export function WalkControls({ steps }: { steps: Record<BuildingId, Step> }) {
         side = 0;
       } else {
         // Arrived. The door trigger usually fired on the way in; cover a goal that was already underfoot.
-        if (getState().selected !== walk.goal) { select(walk.goal); walk.wave += 1; }
+        if (!walk.quiet && getState().selected !== walk.goal) { select(walk.goal); walk.wave += 1; }
         walk.goal = null;
       }
     }
@@ -149,7 +152,7 @@ export function WalkControls({ steps }: { steps: Record<BuildingId, Step> }) {
     const id = doorAt(next, doors);
     if (id && id !== walk.atDoor) {
       walk.atDoor = id;
-      select(id);
+      if (!walk.quiet) select(id);
       walk.wave += 1;
     } else if (!id) walk.atDoor = null;
 

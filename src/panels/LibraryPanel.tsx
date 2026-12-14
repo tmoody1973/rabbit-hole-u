@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { AudibleStats, CampusPayload } from "../shared/api";
 import type { Item } from "../shared/types";
 import { safeUrl } from "../openui/safeUrl";
+import { setLens } from "../state/store";
 import { fmtDate } from "./format";
 import { PanelShell } from "./PanelShell";
 
@@ -78,7 +79,11 @@ function Shelf({ name, list, tone, course }: { name: string; list: Item[]; tone:
     <section aria-label={`Shelf: ${name}`} data-count={list.length} className="grid gap-2.5">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="font-heading text-lg font-bold">Shelf: {name}</h3>
-        {course && <span className="text-sm font-semibold">Course {course.code}</span>}
+        {course && (
+          <button type="button" onClick={() => setLens({ kind: "course", courseId: course.code })} className="min-h-11 text-sm font-semibold underline">
+            Course {course.code}
+          </button>
+        )}
       </div>
       <div className="grid grid-cols-2 gap-2.5">
         {shown.map((s) => (

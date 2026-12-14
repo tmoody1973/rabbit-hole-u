@@ -19,6 +19,9 @@ export interface AppState {
   visited: BuildingId[];
   lens: Lens;
   trail: string | null;
+  /** U5: Tabs is walking the trail, and the number of the stop it is at (its panel row highlights); null between stops. */
+  trailWalking: boolean;
+  trailStop: number | null;
   view: ViewMode;
   towerUntil: number;
   outfit: Outfit;
@@ -39,6 +42,8 @@ const initial = (): AppState => ({
   visited: safeStorage.getJson<BuildingId[]>(K.visited, []),
   lens: { kind: "off" },
   trail: null,
+  trailWalking: false,
+  trailStop: null,
   view: "orbit",
   towerUntil: 0,
   outfit: safeStorage.getJson<Outfit>(K.outfit, null),
@@ -84,7 +89,9 @@ export const markVisited = (b: BuildingId) => {
   set({ visited });
 };
 export const setLens = (lens: Lens) => set({ lens });
-export const setTrail = (trail: string | null) => set({ trail });
+export const setTrail = (trail: string | null) => set({ trail, trailWalking: false, trailStop: null });
+export const setTrailWalking = (trailWalking: boolean) => set({ trailWalking, ...(trailWalking ? {} : { trailStop: null }) });
+export const setTrailStop = (trailStop: number | null) => set({ trailStop });
 export const setView = (view: ViewMode) => set({ view });
 export const lightTower = (ms: number) => set({ towerUntil: Date.now() + ms });
 export const setOutfit = (outfit: Outfit) => {

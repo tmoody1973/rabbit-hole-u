@@ -56,11 +56,11 @@ export function statusCounts(campus: Pick<CampusPayload, "buildings" | "coursesB
   return out;
 }
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-/** The line under the title when a lens is on (U1). */
-export function lensLine(lens: Lens, courses: Pick<Course, "id" | "title">[] | undefined): string | null {
-  if (lens.kind === "course") return `Lens: ${courses?.find((c) => c.id === lens.courseId)?.title ?? "one course"}`;
+/** The line under the title when a lens is on (U1). `lens.courseId` is the course code (the key of `coursesByBuilding`); the id is `owner:<code>`, so match either. */
+export function lensLine(lens: Lens, courses: (Pick<Course, "id" | "title"> & { code?: string })[] | undefined): string | null {
+  if (lens.kind === "course") return `Lens: ${courses?.find((c) => c.id === lens.courseId || c.code === lens.courseId)?.title ?? "one course"}`;
   if (lens.kind === "time") return `Lens: through ${MONTHS[lens.month] ?? "the year"}`;
   return null;
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { BuildingId } from "./shared/types";
 import { getCampus, useRequest } from "./shared/api";
 import { AboutPanel } from "./panels/AboutPanel";
@@ -17,6 +17,11 @@ import { BadgeLabels } from "./scene/Badges";
 import { GuidedTour } from "./scene/GuidedTour";
 import { statusCounts } from "./state/tour";
 import { useApp } from "./state/store";
+import { LensControl, TimeScrubber } from "./panels/LensControl";
+import { PaToast } from "./panels/PaToast";
+import { PairChip, TrailMarkers } from "./scene/Trails";
+import { lensScene, trailPlan } from "./state/lens";
+import { useSheet } from "./panels/useSheet";
 
 // The 3D campus fills the screen; the shell's panels float above it.
 export function App() {
@@ -34,13 +39,21 @@ export function App() {
   const lens = useApp((s) => s.lens);
   const view = useApp((s) => s.view);
   const selected = useApp((s) => s.selected);
+  const trail = useApp((s) => s.trail);
+  const phone = useSheet();
+  const data = campus.status === "data" ? campus.data : undefined;
+  const plan = useMemo(() => {
+    const stops = trail ? data?.trails?.[trail] : undefined;
+    return stops ? trailPlan(stops, !!data?.pairs?.some((p) => p.purchase.id === trail)) : null;
+  }, [trail, data]);
+  const scene = useMemo(() => (data ? lensScene(data.buildings, data.coursesByBuilding, lens, plan) : undefined), [data, lens, plan]);
   const stats = statusCounts(campus.status === "data" ? campus.data : undefined, lens);
   return (
     <>
       <KeyboardTargets />
       <div className="fixed inset-0">
         <ErrorBoundary fallback={<SceneUnavailable />}>
-          <Campus counts={counts} unavailable={campus.status === "error"} />
+          <Campus counts={counts} unavailable={campus.status === "error"} lens={scene} trail={plan} />
         </ErrorBoundary>
       </div>
       {campus.status === "error" && (
@@ -51,14 +64,15 @@ export function App() {
           </Button>
         </div>
       )}
-      <BadgeLabels counts={campus.status === "data" ? stats : undefined} />
+      <BadgeLabels counts={campus.status === "data" ? stats : undefined} bars={scene?.bars} />
+      <TrailMarkers plan={plan} />
       <HoverCard info={campus.status === "data" ? campus.data.buildings : undefined} counts={stats} />
       <CampusHeader counts={stats} courses={campus.status === "data" ? campus.data.courses : undefined}>
         <button ref={aboutLink} aria-haspopup="dialog" aria-expanded={aboutOpen} aria-controls={aboutOpen ? "rhu-about" : undefined} className="rounded-full px-3 py-1.5 text-sm font-semibold underline hover:bg-ink/5" onClick={() => setAboutOpen(true)}>
           About
         </button>
       </CampusHeader>
-      {view !== "first" && (
+      {view !== "first" && lens.kind === "off" && (
         <div className="pointer-events-auto fixed top-24 left-6 z-10 hidden md:block">
           <TourCard />
         </div>
@@ -67,9 +81,14 @@ export function App() {
       {view !== "first" && !selected && (
         <div className="pointer-events-auto fixed inset-x-0 bottom-0 z-10 grid gap-3 rounded-t-3xl border-2 border-b-0 border-ink bg-paper px-4 pt-3 pb-4 shadow-xl md:hidden">
           <StatusStrip counts={stats} className="-mx-1 overflow-x-auto px-1 pb-1" />
+          <TimeScrubber inline />
           <TourCard compact />
         </div>
       )}
+      {view !== "first" && <LensControl data={data} />}
+      {!phone && view !== "first" && <TimeScrubber />}
+      <PairChip pairs={data?.pairs} />
+      <PaToast data={data} />
       <GuidedTour />
       <ViewSwitcher />
       <TouchStick />

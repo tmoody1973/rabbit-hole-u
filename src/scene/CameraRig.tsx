@@ -16,7 +16,7 @@ const FLY_POLAR = THREE.MathUtils.degToRad(48);
 const FLY_DISTANCE = 32;
 
 const ease = (t: number) => t * t * (3 - 2 * t);
-const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+export const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 /** What `window.__game.observe()` reports about the camera. */
 export const cameraStatus = { flying: false, target: [0, 0, 4] as number[], offsetPx: [0, 0] as number[], flights: 0, fov: 36, distance: 0, homes: 0 };
