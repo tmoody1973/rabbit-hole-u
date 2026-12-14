@@ -6,13 +6,14 @@ import type { BuildingId, Receipt } from "../../src/shared/types";
 import { CitationRejected, composeChecked, gateAnswer, pageFacts } from "./_lib/compose";
 import type { Call, Db } from "./_lib/ctx";
 import { callModel } from "./_lib/gateway";
-import { classify, rerank, search } from "./_lib/retrieve";
+import { ASK_SCOPES, classify, rerank, search } from "./_lib/retrieve";
 
 export const config: Config = { path: "/api/ask" };
 
 const Input = z.object({
   campusId: z.string().trim().min(1).max(64),
   question: z.string().trim().min(1).max(500),
+  scope: z.string().optional(),
 });
 
 export const normalize = (q: string) => q.toLowerCase().replace(/\s+/g, " ").trim().replace(/[\s.?!,;:]+$/, "");
@@ -44,8 +45,12 @@ async function saveReceipts(db: Db, campusId: string, pageId: string | null, rec
 export async function ask(raw: unknown, deps: AskDeps): Promise<AskResult> {
   const parsed = Input.safeParse(raw);
   if (!parsed.success) return { status: 400, body: { message: "Ask a question between 1 and 500 characters." } };
-  const { campusId, question } = parsed.data;
-  const normalized = normalize(question);
+  const { campusId, question, scope } = parsed.data;
+  if (scope !== undefined && !Object.hasOwn(ASK_SCOPES, scope)) {
+    return { status: 400, body: { message: `Unknown scope "${scope}". Use one of: ${Object.keys(ASK_SCOPES).join(", ")}.` } };
+  }
+  // Scoped and unscoped answers must never share a cache row, so scope is part of the stored key.
+  const normalized = (scope ? `[${scope}] ` : "") + normalize(question);
   const { db } = deps;
 
   if (campusId !== "owner") {
@@ -101,6 +106,7 @@ export async function ask(raw: unknown, deps: AskDeps): Promise<AskResult> {
   let pageId: string | null = null;
   try {
     const c = await classify(question, { call });
+    if (scope) c.sources = ASK_SCOPES[scope];
     const hits = await search(db, campusId, c);
     let openui: string;
     let spoken: string;

@@ -9,6 +9,11 @@ const SOURCES: Source[] = [
   "github_repo", "github_star", "youtube", "devpost", "audible",
   "spotify_episode", "spotify_track", "own_podcast", "apple_purchase", "rhythm_lab",
 ];
+/** Explicit /api/ask scope: every Source key as-is, plus "lectures" (the Lecture Hall shows YouTube). Scope wins over the classifier's source cues. */
+export const ASK_SCOPES: Record<string, Source[]> = {
+  ...Object.fromEntries(SOURCES.map((s) => [s, [s]])),
+  lectures: ["youtube"],
+};
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
 // Plain-word cues for the source and month filters. Cheap, deterministic, and the filter must not depend on a model.
