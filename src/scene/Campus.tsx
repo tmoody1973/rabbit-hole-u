@@ -1,9 +1,13 @@
 import { Suspense } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { EffectComposer, TiltShift2, ToneMapping } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
 import type { BuildingId } from "../shared/types";
 import { BUILDINGS, growthStep } from "./layout";
+import { getState, select, setHovered, useApp } from "../state/store";
+import { CameraRig, cameraStatus } from "./CameraRig";
+import { CardPlacer, screenRect } from "./CardPlacer";
 import { Building, preloadBuildings } from "./Building";
 import { Ground } from "./Ground";
 import { Lighting } from "./Lighting";
@@ -33,12 +37,20 @@ const bridge = {
     units: "1 unit ~ 1 m at toy scale; x east, z south",
     controls: "drag to orbit, scroll to zoom",
   }),
-  observe: () => ({ ...sceneStatus, models: { ...sceneStatus.models }, phone: PHONE }),
+  observe: () => ({
+    ...sceneStatus,
+    models: { ...sceneStatus.models },
+    phone: PHONE,
+    camera: { ...cameraStatus },
+    selected: getState().selected,
+    hovered: getState().hovered,
+  }),
   act: () => {},
   setState: () => {},
 };
 
 export function Campus({ counts }: CampusProps) {
+  const view = useApp((s) => s.view);
   const full = counts && (Object.fromEntries(IDS.map((id) => [id, counts[id] ?? 0])) as Record<BuildingId, number>);
   return (
     <Canvas
@@ -46,11 +58,13 @@ export function Campus({ counts }: CampusProps) {
       dpr={[1, 2]} // M10: never above 2, phone included
       camera={{ position: [0, 43, 55], fov: 36, near: 1, far: 420 }}
       gl={{ antialias: true, powerPreference: "high-performance" }}
-      onCreated={({ gl, scene }) => {
+      onCreated={({ gl, scene, camera, get }) => {
         gl.toneMapping = THREE.NeutralToneMapping;
         gl.toneMappingExposure = 1.05;
         // `scene` is for the harness's eval checks; observe() stays plain JSON.
-        (window as unknown as { __game: unknown }).__game = { ...bridge, scene };
+        // `screenBox` lets tests compare the hover card with the building's box on screen.
+        const screenBox = (id: BuildingId) => screenRect(scene, camera, id, get().size.width, get().size.height);
+        (window as unknown as { __game: unknown }).__game = { ...bridge, screenBox, scene };
       }}
     >
       <Clock />
@@ -61,21 +75,32 @@ export function Campus({ counts }: CampusProps) {
       {IDS.map((id) => {
         const lit = id === "bookstore" || !full || full[id] > 0;
         return (
-          <Building key={id} id={id} step={full ? growthStep(full, id) : 1} lit={lit} dimLabel="not enrolled" />
+          <Building
+            key={id}
+            id={id}
+            step={full ? growthStep(full, id) : 1}
+            lit={lit}
+            dimLabel="not enrolled"
+            onHover={(over) => {
+              setHovered(over ? id : getState().hovered === id ? null : getState().hovered);
+              document.body.style.cursor = over ? "pointer" : "";
+            }}
+            onPick={() => select(id)}
+          />
         );
       })}
       <Suspense fallback={null}>
         <Students />
       </Suspense>
-      {/* ponytail: plain orbit until Task 17's CameraRig replaces it; limits from X1. */}
-      <OrbitControls
-        target={[0, 0, 4]}
-        minPolarAngle={THREE.MathUtils.degToRad(20)}
-        maxPolarAngle={THREE.MathUtils.degToRad(70)}
-        minDistance={18}
-        maxDistance={90}
-        enableDamping
-      />
+      <CameraRig />
+      <CardPlacer />
+      {/* Orbit only, and never on the phone path (M10): tilt-shift blurs the top and bottom so the campus reads as a miniature (decision 001). */}
+      {view === "orbit" && !PHONE && (
+        <EffectComposer multisampling={4}>
+          <TiltShift2 blur={0.4} taper={0.6} start={[0.0, 0.5]} end={[1.0, 0.5]} samples={8} />
+          <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+        </EffectComposer>
+      )}
     </Canvas>
   );
 }

@@ -16,6 +16,9 @@ export interface BuildingProps {
   glow?: number;
   /** A ghosted building shows this line instead of its contents (Time lens: "opens in May"). */
   ghost?: string;
+  /** Pointer hover (mouse or pen) and click or tap; the camera and card live outside this file. */
+  onHover?: (over: boolean) => void;
+  onPick?: () => void;
   opacity?: number;
 }
 
@@ -142,12 +145,29 @@ function Stand({ id }: { id: BuildingId }) {
 }
 
 export function Building(props: BuildingProps) {
-  const { id, step, dimLabel, ghost, lit } = props;
+  const { id, step, dimLabel, ghost, lit, onHover, onPick } = props;
   const spot = BUILDINGS[id];
   const k = STEP_SCALE[step];
   const label = ghost ?? (!lit ? dimLabel : undefined);
   return (
-    <group name={`building-${id}`} position={[spot.pos[0], 0, spot.pos[1]]} rotation={[0, spot.rot, 0]}>
+    <group
+      name={`building-${id}`}
+      position={[spot.pos[0], 0, spot.pos[1]]}
+      rotation={[0, spot.rot, 0]}
+      onPointerOver={(e) => {
+        // Touch has no hover: a tap opens the building directly (U3).
+        if (e.pointerType === "touch") return;
+        e.stopPropagation();
+        onHover?.(true);
+      }}
+      onPointerOut={() => onHover?.(false)}
+      onClick={(e) => {
+        // A drag that orbits the camera also ends in a click; only a real press counts.
+        if (e.delta > 4) return;
+        e.stopPropagation();
+        onPick?.();
+      }}
+    >
       <group scale={k}>
         <Suspense fallback={<Stand id={id} />}>
           <Model {...props} />

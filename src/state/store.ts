@@ -12,6 +12,8 @@ export type ViewMode = "orbit" | "walk" | "first";
 
 export interface AppState {
   selected: BuildingId | null;
+  /** Building under the pointer or keyboard focus; drives the hover card (U3). */
+  hovered: BuildingId | null;
   visited: BuildingId[];
   lens: Lens;
   trail: string | null;
@@ -28,6 +30,7 @@ const K = { visited: "rhu.visited", outfit: "rhu.outfit", tour: "rhu.tour" } as 
 
 const initial = (): AppState => ({
   selected: null,
+  hovered: null,
   visited: safeStorage.getJson<BuildingId[]>(K.visited, []),
   lens: { kind: "off" },
   trail: null,
@@ -58,6 +61,9 @@ export function useApp<T>(selector: (s: AppState) => T): T {
 }
 
 export const select = (b: BuildingId | null) => set({ selected: b });
+export const setHovered = (hovered: BuildingId | null) => {
+  if (state.hovered !== hovered) set({ hovered });
+};
 export const markVisited = (b: BuildingId) => {
   if (state.visited.includes(b)) return;
   const visited = [...state.visited, b];
