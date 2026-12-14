@@ -8,6 +8,7 @@ import { KeyboardTargets } from "./scene/KeyboardTargets";
 import { HoverCard } from "./panels/HoverCard";
 import { ViewSwitcher } from "./panels/ViewSwitcher";
 import { TouchStick } from "./panels/TouchStick";
+import { BuildingPanel } from "./panels/registry";
 import { ErrorBoundary, SceneUnavailable } from "./shared/ErrorBoundary";
 import { Button } from "@heroui/react";
 import { CampusHeader, StatusStrip } from "./panels/StatusStrip";
@@ -72,6 +73,7 @@ export function App() {
       <GuidedTour />
       <ViewSwitcher />
       <TouchStick />
+      <BuildingPanel state={campus} />
       {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} migrationCount={campus.status === "data" ? campus.data.migrations?.count : undefined} restoreFocus={() => aboutLink.current} />}
       <ToastHost />
     </>

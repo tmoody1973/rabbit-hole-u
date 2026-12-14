@@ -3,6 +3,7 @@ import { createLibrary, defineComponent, type ComponentRenderer } from "@openuid
 import { useEffect } from "react";
 import type { z } from "zod";
 import { audio } from "../shared/audio";
+import { PlayOrWatch, parseYouTube } from "../station/YouTubePlayer";
 import type { Source } from "../shared/types";
 import { flyTo } from "../state/store";
 import { safeMediaUrl, safeUrl } from "./safeUrl";
@@ -52,6 +53,13 @@ const Ext = ({ href, children, label }: { href?: string; children: React.ReactNo
   ) : (
     <>{children}</>
   );
+};
+
+/** Play-in-place for a lecture moment whose URL is a safe YouTube link; anything else stays text. */
+const Moment = ({ url }: { url?: string }) => {
+  const yt = parseYouTube(url);
+  const link = safeUrl(url);
+  return yt && link ? <div className="mt-2"><PlayOrWatch videoId={yt.videoId} start={yt.start} link={link} /></div> : null;
 };
 
 const r = <C extends { props: z.ZodType }>(_: C, fn: ComponentRenderer<z.infer<C["props"]>>) => fn;
@@ -111,6 +119,7 @@ const R = {
       <p className="mt-1 text-xs text-slate">
         <Ext href={props.url}>{props.videoTitle}</Ext>
       </p>
+      <Moment url={props.url} />
     </blockquote>
   )),
 

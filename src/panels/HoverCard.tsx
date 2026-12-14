@@ -3,6 +3,7 @@ import type { CampusPayload } from "../shared/api";
 import { BUILDINGS } from "../scene/layout";
 import { HOVER_CARD_ID } from "../scene/KeyboardTargets";
 import { useApp } from "../state/store";
+import { libraryStatLine } from "./LibraryPanel";
 
 type Info = Partial<Record<BuildingId, CampusPayload["buildings"][BuildingId]>>;
 
@@ -33,7 +34,7 @@ export function HoverCard({ info, counts }: { info?: Info; counts?: Partial<Reco
       className="pointer-events-none fixed top-0 left-0 z-10 w-60 rounded-2xl border-2 border-ink bg-paper px-4 py-3 shadow-lg"
     >
       <p className="font-heading text-lg font-bold">{BUILDINGS[hovered].label}</p>
-      <p className="text-sm text-slate">{n !== undefined ? `${n} ${NOUN[hovered]}` : `… ${NOUN[hovered]}`}</p>
+      <p className="text-sm text-slate">{hovered === "library" && b ? libraryStatLine(b.items) : n !== undefined ? `${n} ${NOUN[hovered]}` : `… ${NOUN[hovered]}`}</p>
       <p className="mt-1 text-sm text-slate">
         Latest: {latest ? `${latest.title} (${fmt(latest.happenedAt)})` : "nothing yet"}
       </p>
