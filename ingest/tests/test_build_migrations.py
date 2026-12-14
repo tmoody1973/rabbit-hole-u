@@ -70,3 +70,10 @@ def test_large_source_splits_into_numbered_parts(tmp_path):
     assert len(names) > 1 and names[0].endswith("owner-devpost-p1")
     assert all((mig / n / "migration.sql").stat().st_size < 3000 for n in names)
     assert len(set(n[:14] for n in names)) == len(names)
+
+
+def test_mixcloud_episode_source_is_picked_up_without_registration(tmp_path):
+    norm, derived, mig = setup(tmp_path, [item("a")])
+    write(norm / "mixcloud_episode.jsonl", [item("m", source="mixcloud_episode")])
+    names = bm.build(norm, derived, mig, now=NOW, log=lambda *_: None)
+    assert any(n.endswith("_owner-mixcloud_episode") for n in names)
