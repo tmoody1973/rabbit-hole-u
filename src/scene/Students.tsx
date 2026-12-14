@@ -3,12 +3,14 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { GATE, YARD, type V2 } from "./layout";
-import { PHONE, sceneStatus } from "./kit";
+import { YARD, type V2 } from "./layout";
+import { PHONE, fitHeight, sceneStatus } from "./kit";
+import { strideSpeed } from "./stride";
+import { Tabs } from "./Tabs";
 
-const STUDENT = "/models/student-walk.glb", TABS = "/models/tabs-idle.glb";
-const STUDENT_H = 1.6, TABS_H = 2.1;
-const SPEED = 1.1; // units per second; the walk clip plays at 1x for this pace at this height
+const STUDENT = "/models/student-walk.glb";
+const STUDENT_H = 1.6;
+const SPEED = 1.1; // units per second; the clip is played at SPEED over its own stride speed, so feet do not slide
 
 const Y = YARD;
 /** Closed loops along the walks (each loop returns to its first point). */
@@ -45,35 +47,36 @@ export function along(pts: V2[], d: number, side = 0): { pos: V2; heading: numbe
   return { pos: pts[0], heading: 0 };
 }
 
-/** Clone a rigged GLB, scale it to height h with its feet on the ground, and start its first clip. */
+/** Clone a rigged GLB, scale it to height h with its feet on the ground, and start its first clip at `phase`. */
 function useRigged(url: string, h: number, phase: number) {
   const { scene, animations } = useGLTF(url, false, true);
-  const { root, mixer } = useMemo(() => {
+  return useMemo(() => {
     const model = clone(scene);
     model.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.castShadow = !PHONE;
     });
-    const box = new THREE.Box3().setFromObject(model);
-    const k = h / (box.max.y - box.min.y);
-    model.scale.setScalar(k);
-    model.position.y = -box.min.y * k;
+    fitHeight(model, h);
     const root = new THREE.Group();
     root.add(model);
-    const mixer = new THREE.AnimationMixer(model);
     const clip = animations[0];
-    if (clip) {
-      const action = mixer.clipAction(clip);
-      action.time = phase * clip.duration;
-      action.play();
-    }
-    return { root, mixer };
+    const stride = clip ? strideSpeed(model, clip) : null;
+    const mixer = new THREE.AnimationMixer(model);
+    const action = mixer.clipAction(clip);
+    action.time = phase * clip.duration;
+    // The clip's own stride speed against the pace the student really walks (same rule as Tabs).
+    action.timeScale = stride ? SPEED / stride : 1;
+    return { root, mixer, action, stride };
   }, [scene, animations, h, phase]);
-  useEffect(() => () => void mixer.stopAllAction(), [mixer]);
-  return { root, mixer };
 }
 
 function Walker({ loop, at, side }: { loop: number; at: number; side: number }) {
-  const { root, mixer } = useRigged(STUDENT, STUDENT_H, at);
+  const { root, mixer, action } = useRigged(STUDENT, STUDENT_H, at);
+  // Play in the effect, so React StrictMode's mount, cleanup, mount does not leave the clip stopped.
+  useEffect(() => {
+    action.play();
+    sceneStatus.studentTimeScale = action.timeScale;
+    return () => void mixer.stopAllAction();
+  }, [mixer, action]);
   const dist = useRef(at * loopLength(LOOPS[loop]));
   useFrame((_, dt) => {
     const step = Math.min(dt, 0.1);
@@ -86,21 +89,6 @@ function Walker({ loop, at, side }: { loop: number; at: number; side: number }) 
   return <primitive object={root} name="student" />;
 }
 
-/** Tabs waits by the main gate; walking and following are Task 18. */
-function IdleTabs() {
-  const { root, mixer } = useRigged(TABS, TABS_H, 0);
-  useMemo(() => {
-    root.position.set(GATE.pos[0] - 2, 0, GATE.pos[1] + 3.2);
-    root.rotation.y = -0.5;
-  }, [root]);
-  useFrame((_, dt) => mixer.update(Math.min(dt, 0.1)));
-  useEffect(() => {
-    sceneStatus.tabs = true;
-    return () => void (sceneStatus.tabs = false);
-  }, []);
-  return <primitive object={root} name="tabs" />;
-}
-
 export function Students() {
   useEffect(() => {
     sceneStatus.students = WALKERS.length;
@@ -109,10 +97,9 @@ export function Students() {
   return (
     <group name="people">
       {WALKERS.map((w, i) => <Walker key={i} {...w} />)}
-      <IdleTabs />
+      <Tabs />
     </group>
   );
 }
 
 useGLTF.preload(STUDENT, false, true);
-useGLTF.preload(TABS, false, true);

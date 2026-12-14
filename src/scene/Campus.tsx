@@ -1,11 +1,12 @@
-import { Suspense } from "react";
+import { Suspense, useMemo } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame } from "@react-three/fiber";
+import { KeyboardControls } from "@react-three/drei";
 import { EffectComposer, TiltShift2, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import type { BuildingId } from "../shared/types";
 import { BUILDINGS, growthStep } from "./layout";
-import { getState, select, setHovered, useApp } from "../state/store";
+import { getState, select, setHovered, setOutfit, setView, useApp, type Outfit, type ViewMode } from "../state/store";
 import { CameraRig, cameraStatus } from "./CameraRig";
 import { CardPlacer, screenRect } from "./CardPlacer";
 import { Building, preloadBuildings } from "./Building";
@@ -13,6 +14,10 @@ import { Ground } from "./Ground";
 import { Lighting } from "./Lighting";
 import { Props } from "./Props";
 import { Students } from "./Students";
+import { FirstPerson } from "./FirstPerson";
+import { KEY_MAP, WalkControls, walk, walkStatus } from "./WalkControls";
+import { tabsStatus } from "./Tabs";
+import type { Step, V2 } from "./layout";
 import { Tower } from "./Tower";
 import { PHONE, sceneStatus, shaderTime } from "./kit";
 
@@ -44,15 +49,29 @@ const bridge = {
     camera: { ...cameraStatus },
     selected: getState().selected,
     hovered: getState().hovered,
+    view: getState().view,
+    tabs: { ...walkStatus(), ...tabsStatus, pitch: walk.pitch },
   }),
   act: () => {},
-  setState: () => {},
+  // Test hook: `{ view, outfit, tabs: { pos, heading } }` switches mode or puts Tabs somewhere.
+  setState: (s: { view?: ViewMode; outfit?: Outfit; tabs?: { pos?: V2; heading?: number } }) => {
+    if (s.view) setView(s.view);
+    if (s.outfit !== undefined) setOutfit(s.outfit);
+    if (s.tabs?.pos) walk.pos = s.tabs.pos;
+    if (s.tabs?.heading !== undefined) walk.heading = s.tabs.heading;
+  },
 };
 
 export function Campus({ counts }: CampusProps) {
   const view = useApp((s) => s.view);
   const full = counts && (Object.fromEntries(IDS.map((id) => [id, counts[id] ?? 0])) as Record<BuildingId, number>);
+  const steps = useMemo(
+    () => Object.fromEntries(IDS.map((id) => [id, full ? growthStep(full, id) : 1])) as Record<BuildingId, Step>,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [counts],
+  );
   return (
+    <KeyboardControls map={KEY_MAP}>
     <Canvas
       shadows={PHONE ? false : "percentage"}
       dpr={[1, 2]} // M10: never above 2, phone included
@@ -78,7 +97,7 @@ export function Campus({ counts }: CampusProps) {
           <Building
             key={id}
             id={id}
-            step={full ? growthStep(full, id) : 1}
+            step={steps[id]}
             lit={lit}
             dimLabel="not enrolled"
             onHover={(over) => {
@@ -93,6 +112,8 @@ export function Campus({ counts }: CampusProps) {
         <Students />
       </Suspense>
       <CameraRig />
+      <WalkControls steps={steps} />
+      <FirstPerson />
       <CardPlacer />
       {/* Orbit only, and never on the phone path (M10): tilt-shift blurs the top and bottom so the campus reads as a miniature (decision 001). */}
       {view === "orbit" && !PHONE && (
@@ -102,5 +123,6 @@ export function Campus({ counts }: CampusProps) {
         </EffectComposer>
       )}
     </Canvas>
+    </KeyboardControls>
   );
 }

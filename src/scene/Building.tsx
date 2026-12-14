@@ -26,9 +26,6 @@ const url = (id: BuildingId) => `/models/${id}.glb`;
 /** Lift above the forecourt so bottom faces never z-fight (bookstore fix from the asset review). */
 export const BASE_Y = 0.036;
 const LENS_GLOW = new THREE.Color("#FFD84D");
-/** The lecture hall's portico sits on a corner, diagonal to the body; a quarter turn puts it toward the south-east walk. */
-const MODEL_YAW: Partial<Record<BuildingId, number>> = { lecture_hall: Math.PI / 2 };
-
 /** Height of each GLB at step 1, measured once it loads; block stand-ins use a guess. */
 const heights: Partial<Record<BuildingId, number>> = {};
 
@@ -50,14 +47,14 @@ vec3 rhuWin = vec3(0.0);`)
   float sat = (mx - mn) / max(mx, 1e-4);
   float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
   float gr = c.g / max(c.r, 1e-3);
-  // Gold window panes: warm, saturated, bright.
-  float win = smoothstep(0.32, 0.45, gr) * smoothstep(0.6, 0.8, sat) * smoothstep(0.3, 0.5, c.r) * step(c.b, c.g * 0.5);
+  // Gold window panes: warm, saturated, bright. The lum gate keeps tan and brown trim out of the mask (peeling-paint look).
+  float win = smoothstep(0.32, 0.45, gr) * smoothstep(0.6, 0.8, sat) * smoothstep(0.3, 0.5, c.r) * smoothstep(0.34, 0.46, lum) * step(c.b, c.g * 0.5);
   // The library paints its panes blue: lighter than the navy roof.
-  win = max(win, uBlueWin * step(c.r + 0.04, c.b) * smoothstep(0.06, 0.1, lum) * smoothstep(0.25, 0.4, sat));
+  win = max(win, uBlueWin * step(c.r + 0.04, c.b) * smoothstep(0.04, 0.16, lum) * smoothstep(0.12, 0.4, sat));
   // Brick: red-dominant, saturated, not a window.
-  float brick = (1.0 - smoothstep(0.32, 0.42, gr)) * smoothstep(0.35, 0.55, sat) * step(c.b, c.g + 0.06) * (1.0 - win);
+  float brick = (1.0 - smoothstep(0.32, 0.42, gr)) * smoothstep(0.35, 0.55, sat) * step(c.b, c.g + 0.06) * smoothstep(0.05, 0.09, lum) * (1.0 - win);
   // Roof: blue-leaning or grey and dark.
-  float roof = clamp(step(c.r + 0.01, c.b) + (1.0 - smoothstep(0.12, 0.3, sat)) * (1.0 - smoothstep(0.05, 0.2, lum)), 0.0, 1.0) * (1.0 - win);
+  float roof = clamp(step(c.r + 0.01, c.b) + (1.0 - smoothstep(0.12, 0.3, sat)) * (1.0 - smoothstep(0.05, 0.2, lum)) + (1.0 - smoothstep(0.04, 0.075, lum)), 0.0, 1.0) * (1.0 - win);
   vec3 brickT = vec3(0.485, 0.098, 0.050), slateT = vec3(0.050, 0.078, 0.095);
   c = mix(c, brickT * clamp(lum / 0.17, 0.6, 1.5), brick * 0.6);
   c = mix(c, slateT * clamp(lum / 0.075, 0.95, 1.6), roof * 0.7);
@@ -80,7 +77,6 @@ function Model({ id, lit, glow = 0, opacity = 1 }: BuildingProps) {
   const spot = BUILDINGS[id];
   const { root, uniforms, mats } = useMemo(() => {
     const model = scene.clone(true);
-    model.rotation.y = MODEL_YAW[id] ?? 0;
     const root = new THREE.Group().add(model);
     root.updateMatrixWorld(true);
     const uniforms = {

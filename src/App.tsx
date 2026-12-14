@@ -6,6 +6,8 @@ import { ToastHost } from "./panels/Toast";
 import { Campus } from "./scene/Campus";
 import { KeyboardTargets } from "./scene/KeyboardTargets";
 import { HoverCard } from "./panels/HoverCard";
+import { ViewSwitcher } from "./panels/ViewSwitcher";
+import { TouchStick } from "./panels/TouchStick";
 
 // The 3D campus fills the screen; the shell's panels float above it.
 export function App() {
@@ -30,6 +32,8 @@ export function App() {
           About
         </button>
       </main>
+      <ViewSwitcher />
+      <TouchStick />
       {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} />}
       <ToastHost />
     </>

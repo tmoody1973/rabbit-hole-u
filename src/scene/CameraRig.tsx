@@ -35,6 +35,7 @@ export function CameraRig() {
   const flight = useApp((s) => s.flight);
   const offset = useRef<[number, number]>([0, 0]);
   const fly = useRef<Flight | null>(null);
+  const saved = useRef<{ position: THREE.Vector3; target: THREE.Vector3 } | null>(null);
 
   const panel = (): Panel => panelFor({ w: size.width, h: size.height }, PHONE);
 
@@ -92,11 +93,34 @@ export function CameraRig() {
     c.update();
   }, []);
 
+  // The walking views take over the camera: remember the orbit pose going out, restore it coming back.
+  useEffect(() => {
+    const c = controls.current;
+    if (!c) return;
+    if (view !== "orbit") {
+      saved.current ??= { position: camera.position.clone(), target: c.target.clone() };
+      fly.current = null;
+      cameraStatus.flying = false;
+      return;
+    }
+    if (saved.current) {
+      camera.position.copy(saved.current.position);
+      c.target.copy(saved.current.target);
+      saved.current = null;
+      c.enabled = true;
+      c.update();
+    }
+  }, [view, camera]);
+
   // A selection or an explicit flight request moves the camera; closing the panel recentres the view.
   const flightKey = flight?.nonce ?? 0;
+  const lastFlight = useRef(flightKey);
   useEffect(() => {
     if (view !== "orbit") return;
-    const id = selected ?? flight?.building ?? null;
+    // A flight request counts once; coming back from walking must not replay an old one.
+    const fresh = flightKey !== lastFlight.current;
+    lastFlight.current = flightKey;
+    const id = selected ?? (fresh ? flight?.building : null) ?? null;
     if (!id) return go(null, [0, 0]);
     const [x, z] = BUILDINGS[id].pos;
     const framed = frameTarget([x, z], panel(), { w: size.width, h: size.height });
@@ -108,6 +132,11 @@ export function CameraRig() {
     const c = controls.current;
     if (!c) return;
     if (fly.current) step(fly.current, Math.min(dt, 0.1));
+    if (view !== "orbit") {
+      // The walking views own the camera and want no panel offset.
+      if ((camera as THREE.PerspectiveCamera).view?.enabled) (camera as THREE.PerspectiveCamera).clearViewOffset();
+      return;
+    }
     // Pan clamp (X1): keep the target inside the campus, moving the camera with it.
     const t = c.target;
     const cx = THREE.MathUtils.clamp(t.x, BOUNDS.x[0], BOUNDS.x[1]);

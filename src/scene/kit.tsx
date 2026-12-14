@@ -57,6 +57,14 @@ export function flatRect(w: number, d: number, x: number, z: number, rot: number
   return g;
 }
 
+/** Scale a model to height h with its feet on y = 0. */
+export function fitHeight(model: THREE.Object3D, h: number) {
+  const box = new THREE.Box3().setFromObject(model);
+  const k = h / (box.max.y - box.min.y);
+  model.scale.setScalar(k);
+  model.position.y = -box.min.y * k;
+}
+
 /** Shared clock for shader uniforms (tree sway, water). */
 export const shaderTime = { value: 0 };
 
@@ -64,6 +72,8 @@ export const shaderTime = { value: 0 };
 export const sceneStatus = {
   models: {} as Record<string, boolean>,
   students: 0,
+  /** Walk clip speed of a student: pace over the clip's stride speed (1 when the rig has no measurable stride). */
+  studentTimeScale: 1,
   tabs: false,
 };
 
