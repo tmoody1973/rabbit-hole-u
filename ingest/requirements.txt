@@ -1,0 +1,4 @@
+youtube-transcript-api==1.2.6
+requests
+beautifulsoup4
+pytest
