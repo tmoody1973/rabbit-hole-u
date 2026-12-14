@@ -107,3 +107,15 @@ export function useRequest<T>(fn: () => Promise<Result<T>>, deps: unknown[] = []
   }, deps);
   return state;
 }
+
+// ---- Task 21 (panels lane) additions: optional so the server payload stays assignable. ----
+/** Audible listening stats (audible_stats.json): hours per month, Jan..Dec, and the 2026 total. */
+export interface AudibleStats {
+  totalHours: number;
+  byMonth: number[];
+}
+export interface CampusPayload {
+  /** Not yet served by /api/campus; the Library wing says so when absent. */
+  audible?: AudibleStats;
+}
+// ---- end Task 21 additions ----
