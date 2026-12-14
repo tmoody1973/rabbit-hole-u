@@ -115,7 +115,23 @@ const seatOf = (r: Rows[number]) => ({
   ...(r.rm ? { receipt: { provider: r.rp, model: r.rm, tokensIn: r.tokens_in, tokensOut: r.tokens_out, costUsd: Number(r.cost_usd) } satisfies SeatReceipt } : {}),
 });
 
-export async function loadCampus(db: Db, id: string): Promise<(CampusPayload & { audible?: AudibleStats }) | null> {
+export type Placements = { winner: number; finalist: number; honorable: number };
+
+/** Devpost entries by best placement (winner > finalist > honorable), read from the prize text Devpost shows; one count per entry. */
+export function placementsOf(items: Pick<Item, "source" | "meta">[]): Placements {
+  const out = { winner: 0, finalist: 0, honorable: 0 };
+  for (const i of items) {
+    if (i.source !== "devpost") continue;
+    const prizes = Array.isArray(i.meta.prizes) ? (i.meta.prizes as unknown[]).map(String) : [];
+    const other = (p: string) => !/finalist|honorable/i.test(p);
+    if (prizes.some(other)) out.winner++;
+    else if (prizes.some((p) => /finalist/i.test(p))) out.finalist++;
+    else if (prizes.length) out.honorable++;
+  }
+  return out;
+}
+
+export async function loadCampus(db: Db, id: string): Promise<(CampusPayload & { audible?: AudibleStats; placements: Placements }) | null> {
   let status: CampusPayload["status"] = "ready";
   if (id !== "owner") {
     const [row] = await all(db, "select status, coalesce(expires_at < now(), false) as dead from campuses where id = $1", [id]);
@@ -192,6 +208,7 @@ export async function loadCampus(db: Db, id: string): Promise<(CampusPayload & {
     wrapped: w, crate, pairs, countdown,
     colophon: { costUsd: cost[0].cost, providers: cost[0].providers, calls: cost[0].calls },
     migrations: { count: migs.length, list: migs.map((m) => ({ name: m.name, itemsAdded: m.items_added, appliedAt: iso(m.applied_at) })) },
+    placements: placementsOf(items),
     committee: seats.map(seatOf) as CommitteeSeat[],
     degree: deg("title") && deg("citation") ? { title: deg("title")!, citation: deg("citation")! } : null,
     requests: { top: top.map((t) => ({ question: t.question, n: t.n })), last5: last5.map((r) => ({ question: r.question, at: iso(r.created_at) })) },
