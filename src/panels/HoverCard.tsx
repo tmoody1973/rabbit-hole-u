@@ -1,6 +1,7 @@
 import type { BuildingId } from "../shared/types";
 import type { CampusPayload } from "../shared/api";
 import { BUILDINGS } from "../scene/layout";
+import { HOVER_CARD_ID } from "../scene/KeyboardTargets";
 import { useApp } from "../state/store";
 
 type Info = Partial<Record<BuildingId, CampusPayload["buildings"][BuildingId]>>;
@@ -25,8 +26,8 @@ export function HoverCard({ info }: { info?: Info }) {
   const latest = b?.latest;
   return (
     <div
+      id={HOVER_CARD_ID}
       data-hover-card={hovered}
-      role="status"
       style={{ visibility: "hidden" }}
       className="pointer-events-none fixed top-0 left-0 z-10 w-60 rounded-2xl border-2 border-ink bg-paper px-4 py-3 shadow-lg"
     >

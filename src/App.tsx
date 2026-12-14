@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { BuildingId } from "./shared/types";
 import { getCampus, useRequest } from "./shared/api";
 import { AboutPanel } from "./panels/AboutPanel";
@@ -8,11 +8,15 @@ import { KeyboardTargets } from "./scene/KeyboardTargets";
 import { HoverCard } from "./panels/HoverCard";
 import { ViewSwitcher } from "./panels/ViewSwitcher";
 import { TouchStick } from "./panels/TouchStick";
+import { ErrorBoundary, SceneUnavailable } from "./shared/ErrorBoundary";
+import { Button } from "@heroui/react";
 
 // The 3D campus fills the screen; the shell's panels float above it.
 export function App() {
   const [aboutOpen, setAboutOpen] = useState(false);
-  const campus = useRequest(() => getCampus("owner"));
+  const aboutLink = useRef<HTMLButtonElement>(null);
+  const [attempt, setAttempt] = useState(0);
+  const campus = useRequest(() => getCampus("owner"), [attempt]);
   const counts =
     campus.status === "data"
       ? (Object.fromEntries(
@@ -23,18 +27,28 @@ export function App() {
     <>
       <KeyboardTargets />
       <div className="fixed inset-0">
-        <Campus counts={counts} />
+        <ErrorBoundary fallback={<SceneUnavailable />}>
+          <Campus counts={counts} unavailable={campus.status === "error"} />
+        </ErrorBoundary>
       </div>
+      {campus.status === "error" && (
+        <div role="alert" className="fixed bottom-20 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full bg-ink px-5 py-2 text-sm text-paper shadow-lg">
+          <span>Couldn&apos;t load the campus.</span>
+          <Button size="sm" variant="secondary" onPress={() => setAttempt((n) => n + 1)}>
+            Retry
+          </Button>
+        </div>
+      )}
       <HoverCard info={campus.status === "data" ? campus.data.buildings : undefined} />
       <main className="pointer-events-none relative z-10 p-6">
         <h1 className="font-heading text-3xl font-bold">Rabbit Hole U</h1>
-        <button className="pointer-events-auto mt-2 underline" onClick={() => setAboutOpen(true)}>
+        <button ref={aboutLink} aria-haspopup="dialog" aria-expanded={aboutOpen} aria-controls={aboutOpen ? "rhu-about" : undefined} className="pointer-events-auto mt-2 underline" onClick={() => setAboutOpen(true)}>
           About
         </button>
       </main>
       <ViewSwitcher />
       <TouchStick />
-      {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} />}
+      {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} restoreFocus={() => aboutLink.current} />}
       <ToastHost />
     </>
   );

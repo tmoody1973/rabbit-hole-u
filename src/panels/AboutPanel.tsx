@@ -20,10 +20,18 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
   </section>
 );
 
-export function AboutPanel({ onClose, migrationCount }: { onClose: () => void; migrationCount?: number }) {
+export function AboutPanel({
+  onClose,
+  migrationCount,
+  restoreFocus,
+}: {
+  onClose: () => void;
+  migrationCount?: number;
+  restoreFocus?: () => HTMLElement | null;
+}) {
   const n = migrationCount ?? BUILT_MIGRATIONS;
   return (
-    <PanelShell title="About Rabbit Hole U" eyebrow="Colophon" tone="slate" onClose={onClose}>
+    <PanelShell id="rhu-about" title="About Rabbit Hole U" eyebrow="Colophon" tone="slate" onClose={onClose} restoreFocus={restoreFocus}>
       <Section title="Where the year comes from">
         <p>
           GitHub repos and stars, YouTube playlists and transcripts, Devpost entries, Audible, Apple purchases,
