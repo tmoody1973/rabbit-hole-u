@@ -93,6 +93,21 @@ const statusOf = (s: string | null): CampusPayload["status"] =>
 /** Same shape as CampusPayload["audible"] (src/shared/api.ts, panels lane); declared here until that field lands on this branch. */
 export type AudibleStats = { totalHours: number; byMonth: number[] };
 
+/** A bad stats row must not take the whole campus down: log it and leave `audible` out. */
+function parseAudible(text: string | undefined): AudibleStats | undefined {
+  if (!text) return undefined;
+  try {
+    const v = JSON.parse(text);
+    const ok = v && typeof v.totalHours === "number" && Number.isFinite(v.totalHours)
+      && Array.isArray(v.byMonth) && v.byMonth.length === 12 && v.byMonth.every((n: unknown) => typeof n === "number" && Number.isFinite(n));
+    if (ok) return { totalHours: v.totalHours, byMonth: v.byMonth };
+    console.error("owner:audible:stats has an unexpected shape; omitting audible");
+  } catch (e) {
+    console.error("owner:audible:stats is not valid JSON; omitting audible", (e as Error).message);
+  }
+  return undefined;
+}
+
 export async function loadCampus(db: Db, id: string): Promise<(CampusPayload & { audible?: AudibleStats }) | null> {
   let status: CampusPayload["status"] = "ready";
   if (id !== "owner") {
@@ -111,7 +126,7 @@ export async function loadCampus(db: Db, id: string): Promise<(CampusPayload & {
     all(db, "select name, items_added, applied_at from campus_migrations where campus_id = $1 order by applied_at, name", p),
     all(db, "select seat, provider, model, report, vote from committee where campus_id = $1 order by ctid", p),
     all(db, `select (array_agg(question order by created_at desc, id desc))[1] question, count(*)::int n from requests
-      where campus_id = $1 and created_at > now() - interval '7 days' group by normalized order by n desc, max(created_at) desc limit 5`, p),
+      where campus_id = $1 and created_at > now() - interval '7 days' group by regexp_replace(normalized, E'^\\001[^\\001]*\\001', '') order by n desc, max(created_at) desc limit 5`, p),
     all(db, "select question, created_at from requests where campus_id = $1 order by created_at desc, id desc limit 5", p),
     wrapped(db, id),
   ]);
@@ -161,7 +176,7 @@ export async function loadCampus(db: Db, id: string): Promise<(CampusPayload & {
   });
 
   const audibleRow = prose.find((r) => r.kind === "audible" && r.ref === "stats")?.text as string | undefined;
-  const audible = audibleRow ? (JSON.parse(audibleRow) as AudibleStats) : undefined;
+  const audible = parseAudible(audibleRow);
   const deg = (k: string) => prose.find((r) => r.kind === "degree" && r.ref === k)?.text as string | undefined;
   return {
     buildings: buildings(items), courses, coursesByBuilding, trails,

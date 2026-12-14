@@ -152,6 +152,35 @@ describe("GET /api/campus", () => {
     expect(r.top[0]).toMatchObject({ n: 2 });
   });
 
+  it("top groups a scoped ask with the same unscoped question and shows the raw question text", async () => {
+    await db.query("insert into requests (campus_id, question, normalized) values ('owner','Scoped Q','why scoped'),('owner','Scoped Q','\u0001lectures\u0001why scoped')");
+    const t = (await campus("owner", { db }))!.requests.top.find((x) => x.question === "Scoped Q");
+    expect(t).toMatchObject({ n: 2 });
+  });
+
+  describe("audible stats resilience", () => {
+    const good = '{"totalHours":23.5,"byMonth":[0,0,0.012,0,10.137,0.178,6.372,5.428,0,0,0,1.387]}';
+    const bad: [string, string][] = [
+      ["malformed JSON", "{not json"],
+      ["wrong shape", '{"hours":3}'],
+      ["wrong length", '{"totalHours":1,"byMonth":[1,2,3]}'],
+      ["non-numeric month", '{"totalHours":1,"byMonth":[0,0,0,0,0,0,0,0,0,0,0,"x"]}'],
+      ["null", "null"],
+    ];
+    for (const [name, text] of bad) {
+      it(`${name}: a normal payload without audible`, async () => {
+        await db.query("update prose set text = $1 where id = 'owner:audible:stats'", [text]);
+        try {
+          const p = await campus("owner", { db });
+          expect(p?.status).toBe("ready");
+          expect(p && "audible" in p).toBe(false);
+        } finally {
+          await db.query("update prose set text = $1 where id = 'owner:audible:stats'", [good]);
+        }
+      });
+    }
+  });
+
   it("an unknown visitor id has no campus; an enrolling one reports its status with empty buildings", async () => {
     expect(await campus("nobody", { db })).toBeNull();
     const v = await campus("visitor1", { db });
