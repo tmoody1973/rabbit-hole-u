@@ -2,6 +2,7 @@
 import json
 import os
 import subprocess
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -42,6 +43,11 @@ def http_get(url, headers=None, timeout=30):
     req = urllib.request.Request(url, headers={"User-Agent": "rabbit-hole-ingest", **(headers or {})})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read().decode("utf-8"), r.headers
+
+
+def apple_search_url(*terms):
+    """Public Apple Music search link; stands in for a track page the source did not give us."""
+    return "https://music.apple.com/us/search?term=" + urllib.parse.quote(" ".join(t for t in terms if t))
 
 
 def make_item(source, source_id, building, title, url, happened_at, summary=None, meta=None):
