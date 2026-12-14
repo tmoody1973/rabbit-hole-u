@@ -30,6 +30,11 @@ describe("derive helpers", () => {
     const out = await gated(spend, "We shipped 999 repos.", [114], "114 repos shipped in 2026.", "t");
     expect(out).toMatchObject({ text: "114 repos shipped in 2026.", path: "template" });
   });
+  it("gated uses the template when a rewrite comes back empty", async () => {
+    const spend = makeSpend(join(mkdtempSync(join(tmpdir(), "e-")), "r.jsonl"), 5, async () => ({ text: "  ", receipt: fakeReceipt(0.001) }));
+    const out = await gated(spend, "We leverage a robust tapestry of 5 repos \u2014 truly.", [5], "5 repos shipped.", "t");
+    expect(out).toMatchObject({ text: "5 repos shipped.", path: "template" });
+  });
   it("search hit needs the same title and a matching artist", () => {
     const song = (name: string, artistName: string) => ({ id: "1", attributes: { name, artistName, previews: [{ url: "u" }], artwork: { url: "a/{w}x{h}.jpg" } } });
     const t = { id: "x", artist: "Ezra Collective", title: "Most High" };

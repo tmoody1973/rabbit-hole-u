@@ -3,6 +3,7 @@
 Joins the confirmed-releases CSV by Track ID. drive_url and Evidence Notes never reach the output.
 """
 import csv
+import hashlib
 import json
 import re
 import urllib.parse
@@ -55,17 +56,25 @@ def _release_meta(c):
             "release_source_url": public_source_url(c["Primary Source"]), "apple_catalog_id": cid, "apple_catalog_id_source": src}
 
 
+def track_key(t):
+    """The playlist Track ID, or for the few tracks without one a stable hash of normalized artist + title."""
+    if t["track_id"]:
+        return t["track_id"]
+    norm = lambda x: re.sub(r"[^a-z0-9]+", " ", x.lower()).strip()
+    return "h-" + hashlib.sha1(f"{norm(t['artist'])}|{norm(t['title'])}".encode()).hexdigest()[:10]
+
+
 def normalize(data, confirmed):
     """-> (items, airplays). First play (by date) supplies the track's descriptive fields."""
     plays = defaultdict(list)
     airplays = []
     for s in sorted(data["shows"], key=lambda s: s["date"]):
         for t in s["tracks"]:
-            plays[t["track_id"]].append((s["date"], t))
+            plays[track_key(t)].append((s["date"], t))
             airplays.append({"id": f"{s['show_id']}:{t['hour']}:{t['position']}", "show_id": s["show_id"],
                              "date": s["date"], "show_title": s["title"], "theme": s["theme"],
                              "is_special": s["is_themed_special"], "hour": t["hour"], "position": t["position"],
-                             "track_item_id": f"{SOURCE}:{t['track_id']}"})
+                             "track_item_id": f"{SOURCE}:{track_key(t)}"})
     items = []
     for tid, ps in plays.items():
         first_date, t = ps[0]

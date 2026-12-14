@@ -101,6 +101,9 @@ export async function matchTracks(
     const tries: [MatchRow["method"], string, () => Promise<Lookup>][] = [];
     if (t.catalogId) tries.push(["catalog_id", `id:${t.catalogId}`, async () => toMatch((await get(f, `songs/${t.catalogId}`))?.data?.[0] ?? { id: "" })]);
     if (t.isrc) tries.push(["isrc", `isrc:${t.isrc}`, async () => toMatch((await get(f, `songs?filter[isrc]=${encodeURIComponent(t.isrc!)}`))?.data?.[0] ?? { id: "" })]);
+    if (t.catalogId) { // the id may be an album id: match the title among that album's tracks
+      tries.push(["catalog_id", `alb:${t.catalogId}:${normalize(t.title)}`, async () => pickSearchHit(t, (await get(f, `albums/${t.catalogId}/tracks`))?.data ?? [])]);
+    }
     const term = `${t.artist} ${t.title}`.replace(/\s+/g, " ").trim();
     tries.push(["search", `q:${normalize(term)}`, async () => pickSearchHit(t, (await get(f, `search?types=songs&limit=5&term=${encodeURIComponent(term)}`))?.results?.songs?.data ?? [])]);
     const loose = `${t.artist.split(/\s+(?:&|x|and)\s+|,\s*/i)[0]} ${stripBrackets(t.title)}`.replace(/\s+/g, " ").trim();
