@@ -2,11 +2,11 @@ import { Suspense, useMemo } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { KeyboardControls } from "@react-three/drei";
-import { EffectComposer, TiltShift2, ToneMapping } from "@react-three/postprocessing";
+import { EffectComposer, SMAA, TiltShift2, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import type { BuildingId } from "../shared/types";
 import { BUILDINGS, growthStep } from "./layout";
-import { getState, select, setHovered, setOutfit, setView, useApp, type Outfit, type ViewMode } from "../state/store";
+import { flyTo, getState, select, setHovered, setOutfit, setView, useApp, type Outfit, type ViewMode } from "../state/store";
 import { CameraRig, cameraStatus } from "./CameraRig";
 import { CardPlacer, screenRect } from "./CardPlacer";
 import { Building, preloadBuildings } from "./Building";
@@ -19,6 +19,7 @@ import { KEY_MAP, WalkControls, walk, walkStatus } from "./WalkControls";
 import { tabsStatus } from "./Tabs";
 import type { Step, V2 } from "./layout";
 import { Tower } from "./Tower";
+import { ErrorBoundary } from "../shared/ErrorBoundary";
 import { PHONE, sceneStatus, shaderTime } from "./kit";
 
 const IDS = Object.keys(BUILDINGS) as BuildingId[];
@@ -27,6 +28,8 @@ preloadBuildings(IDS);
 export interface CampusProps {
   /** Items per building; omitted while the campus loads, which draws every building lit at step 1. */
   counts?: Partial<Record<BuildingId, number>>;
+  /** The campus request failed: draw the buildings dim and say so, never lit as if loaded. */
+  unavailable?: boolean;
 }
 
 function Clock() {
@@ -53,8 +56,10 @@ const bridge = {
     tabs: { ...walkStatus(), ...tabsStatus, pitch: walk.pitch },
   }),
   act: () => {},
-  // Test hook: `{ view, outfit, tabs: { pos, heading } }` switches mode or puts Tabs somewhere.
-  setState: (s: { view?: ViewMode; outfit?: Outfit; tabs?: { pos?: V2; heading?: number } }) => {
+  // Test hook: `{ view, outfit, tabs: { pos, heading }, flyTo, selected }` switches mode, puts Tabs somewhere or moves the camera.
+  setState: (s: { view?: ViewMode; outfit?: Outfit; tabs?: { pos?: V2; heading?: number }; flyTo?: BuildingId; selected?: BuildingId | null }) => {
+    if (s.flyTo) flyTo(s.flyTo);
+    if (s.selected !== undefined) select(s.selected);
     if (s.view) setView(s.view);
     if (s.outfit !== undefined) setOutfit(s.outfit);
     if (s.tabs?.pos) walk.pos = s.tabs.pos;
@@ -62,8 +67,9 @@ const bridge = {
   },
 };
 
-export function Campus({ counts }: CampusProps) {
+export function Campus({ counts, unavailable = false }: CampusProps) {
   const view = useApp((s) => s.view);
+  const focused = useApp((s) => s.focused);
   const full = counts && (Object.fromEntries(IDS.map((id) => [id, counts[id] ?? 0])) as Record<BuildingId, number>);
   const steps = useMemo(
     () => Object.fromEntries(IDS.map((id) => [id, full ? growthStep(full, id) : 1])) as Record<BuildingId, Step>,
@@ -75,8 +81,8 @@ export function Campus({ counts }: CampusProps) {
     <Canvas
       shadows={PHONE ? false : "percentage"}
       dpr={[1, 2]} // M10: never above 2, phone included
-      camera={{ position: [0, 43, 55], fov: 36, near: 1, far: 420 }}
-      gl={{ antialias: true, powerPreference: "high-performance" }}
+      camera={{ position: [0, 43, 55], fov: 36, near: 6, far: 420 }}
+      gl={{ antialias: PHONE, powerPreference: "high-performance" }}
       onCreated={({ gl, scene, camera, get }) => {
         gl.toneMapping = THREE.NeutralToneMapping;
         gl.toneMappingExposure = 1.05;
@@ -92,14 +98,15 @@ export function Campus({ counts }: CampusProps) {
       <Props />
       <Tower />
       {IDS.map((id) => {
-        const lit = id === "bookstore" || !full || full[id] > 0;
+        const lit = unavailable ? false : id === "bookstore" || !full || full[id] > 0;
         return (
           <Building
             key={id}
             id={id}
             step={steps[id]}
             lit={lit}
-            dimLabel="not enrolled"
+            focused={focused === id}
+            dimLabel={unavailable ? "unavailable" : "not enrolled"}
             onHover={(over) => {
               setHovered(over ? id : getState().hovered === id ? null : getState().hovered);
               document.body.style.cursor = over ? "pointer" : "";
@@ -108,17 +115,28 @@ export function Campus({ counts }: CampusProps) {
           />
         );
       })}
-      <Suspense fallback={null}>
-        <Students />
-      </Suspense>
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <Students />
+        </Suspense>
+      </ErrorBoundary>
       <CameraRig />
       <WalkControls steps={steps} />
       <FirstPerson />
       <CardPlacer />
-      {/* Orbit only, and never on the phone path (M10): tilt-shift blurs the top and bottom so the campus reads as a miniature (decision 001). */}
-      {view === "orbit" && !PHONE && (
-        <EffectComposer multisampling={4}>
+      {/* Desktop only (M10). SMAA instead of 4x MSAA on the composer (about 54 MB less at DPR 1, about 4x that at DPR 2);
+          the canvas itself is not antialiased because the composer owns the frame. Tilt-shift is orbit-only: it blurs the
+          top and bottom so the campus reads as a miniature (decision 001). */}
+      {!PHONE && view === "orbit" && (
+        <EffectComposer key="orbit" multisampling={0}>
           <TiltShift2 blur={0.4} taper={0.6} start={[0.0, 0.5]} end={[1.0, 0.5]} samples={8} />
+          <SMAA />
+          <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+        </EffectComposer>
+      )}
+      {!PHONE && view !== "orbit" && (
+        <EffectComposer key="walk" multisampling={0}>
+          <SMAA />
           <ToneMapping mode={ToneMappingMode.NEUTRAL} />
         </EffectComposer>
       )}

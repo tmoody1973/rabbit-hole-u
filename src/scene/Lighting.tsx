@@ -1,6 +1,6 @@
 import { PHONE } from "./kit";
 
-export const SKY = "#EFE6CF"; // warm afternoon haze; also the fog colour, so the world fades out instead of ending
+export const SKY = "#F3E0BE"; // golden-hour haze; also the fog colour, so the world fades out instead of ending
 
 /**
  * Warm afternoon key from the west-southwest with soft shadows, a sky/grass hemisphere fill, and light fog (decision
@@ -11,11 +11,11 @@ export function Lighting() {
     <>
       <color attach="background" args={[SKY]} />
       <fog attach="fog" args={[SKY, 85, 210]} />
-      <hemisphereLight args={["#FFF4DC", "#6C8A3C", 1.15]} />
+      <hemisphereLight args={["#FFEACB", "#76903A", 1.05]} />
       <directionalLight
         name="sun"
-        color="#FFE2B8"
-        intensity={2.6}
+        color="#FFD4A0"
+        intensity={2.8}
         position={[-38, 52, 26]}
         castShadow={!PHONE}
         shadow-mapSize={[2048, 2048]}
@@ -30,7 +30,7 @@ export function Lighting() {
         shadow-camera-far={160}
       />
       {/* Cool rim from the northeast keeps the shaded faces readable. */}
-      <directionalLight color="#CFE0FF" intensity={0.45} position={[30, 25, -40]} />
+      <directionalLight color="#D6DCFF" intensity={0.35} position={[30, 25, -40]} />
     </>
   );
 }

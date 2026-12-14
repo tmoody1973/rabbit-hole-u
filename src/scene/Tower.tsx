@@ -67,11 +67,11 @@ export function Tower() {
     <group name="radio-tower" position={[TOWER.pos[0], 0, TOWER.pos[1]]}>
       <mesh geometry={geo} material={mat} castShadow={!PHONE} receiveShadow />
       <mesh name="tower-beacon" position={[0, h + 2.35, 0]}>
-        <sphereGeometry args={[0.22, 14, 10]} />
+        <sphereGeometry args={[0.42, 14, 10]} />
         <meshStandardMaterial ref={beacon} color={RED} emissive={RED} emissiveIntensity={2} toneMapped={false} />
       </mesh>
       <mesh ref={halo} position={[0, h + 2.35, 0]}>
-        <sphereGeometry args={[0.55, 16, 12]} />
+        <sphereGeometry args={[1.1, 16, 12]} />
         <meshBasicMaterial color="#FF6A4D" transparent opacity={0.3} depthWrite={false} blending={THREE.AdditiveBlending} />
       </mesh>
     </group>

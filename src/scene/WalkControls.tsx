@@ -13,7 +13,7 @@ const RADIUS = 0.4;
 const EYE = 1.75;
 const FOLLOW = { dist: 6.2, height: 3.3, look: 1.3 };
 const FOV = { orbit: 36, walk: 55, first: 70 } as const;
-const NEAR = { orbit: 1, walk: 0.6, first: 0.2 } as const; // far planes stay sharp for the layered ground decals
+const NEAR = { orbit: 6, walk: 0.6, first: 0.2 } as const; // far planes stay sharp for the layered ground decals
 
 export const KEY_MAP = [
   { name: "forward", keys: ["KeyW", "ArrowUp", "w", "W"] },
@@ -69,7 +69,7 @@ export function WalkControls({ steps }: { steps: Record<BuildingId, Step> }) {
   // Lens and clip planes for the mode; the orbit rig takes the camera back on exit.
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera;
-    cam.fov = FOV[view];
+    if (view !== "orbit") cam.fov = FOV[view]; // CameraRig sets the orbit lens from the viewport aspect
     cam.near = NEAR[view];
     cam.updateProjectionMatrix();
     walk.stick = [0, 0];

@@ -12,7 +12,7 @@ import { WALK_SPEED, walk } from "./WalkControls";
 const IDLE = "/models/tabs-idle.glb", WALK = "/models/tabs-walk.glb", WAVE = "/models/tabs-wave.glb";
 const CAP = "/models/cap.glb", TOTE = "/models/tote.glb";
 const DECAL = "/textures/crewneck-ink.png";
-const TABS_H = 2.1;
+const TABS_H = 3.4; // 1.6x the first pass so the mascot reads in the default view
 
 /** What `window.__game.observe()` reports about Tabs's animation and outfit. */
 export const tabsStatus = { clip: "idle", timeScale: 1, stride: null as number | null, outfit: null as string | null };

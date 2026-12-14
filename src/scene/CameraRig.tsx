@@ -1,28 +1,25 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { getState, useApp } from "../state/store";
 import { BUILDINGS } from "./layout";
-import { frameTarget, panelFor, type Panel } from "./framing";
-import { PHONE } from "./kit";
+import { DISTANCE, frameTarget, homeFor, isSheet, panelFor, type Panel } from "./framing";
 
 /** X1 limits. */
 const POLAR: [number, number] = [THREE.MathUtils.degToRad(20), THREE.MathUtils.degToRad(70)];
-const DISTANCE: [number, number] = [18, 90];
 /** Pan stays inside the campus plus its trees (x east, z south). */
 const BOUNDS = { x: [-34, 40], z: [-34, 36] } as const;
 const FLY_SECONDS = 1.2;
 const FLY_POLAR = THREE.MathUtils.degToRad(48);
 const FLY_DISTANCE = 32;
-const HOME = { target: new THREE.Vector3(0, 0, 4), position: new THREE.Vector3(0, 43, 55) };
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 /** What `window.__game.observe()` reports about the camera. */
-export const cameraStatus = { flying: false, target: [0, 0, 4] as number[], offsetPx: [0, 0] as number[], flights: 0 };
+export const cameraStatus = { flying: false, target: [0, 0, 4] as number[], offsetPx: [0, 0] as number[], flights: 0, fov: 36, distance: 0, homes: 0 };
 
 interface Flight { t: number; fromT: THREE.Vector3; toT: THREE.Vector3; fromP: THREE.Vector3; toP: THREE.Vector3; fromO: [number, number]; toO: [number, number] }
 
@@ -37,18 +34,25 @@ export function CameraRig() {
   const fly = useRef<Flight | null>(null);
   const saved = useRef<{ position: THREE.Vector3; target: THREE.Vector3 } | null>(null);
 
-  const panel = (): Panel => panelFor({ w: size.width, h: size.height }, PHONE);
+  // Default pose for this aspect: frames the whole campus on desktop, the six buildings and the gate on a phone.
+  const aspect = size.width / Math.max(1, size.height);
+  const home = useMemo(() => homeFor(aspect), [aspect]);
+  const homePose = () => ({ target: new THREE.Vector3(...home.target), position: new THREE.Vector3(...home.position) });
+  const moved = useRef(false); // the visitor has orbited, zoomed or flown: a resize must not yank the camera home
+
+  const panel = (): Panel =>
+    panelFor({ w: size.width, h: size.height }, isSheet(size.width, window.matchMedia?.("(pointer: coarse)").matches ?? false));
 
   /** Start a move to `target` (or just a new offset when `target` is null). */
-  const go = (target: THREE.Vector3 | null, toO: [number, number]) => {
+  const go = (target: THREE.Vector3 | null, toO: [number, number], toPos?: THREE.Vector3) => {
     const c = controls.current;
     if (!c) return;
     if (!target && Math.hypot(toO[0] - offset.current[0], toO[1] - offset.current[1]) < 0.5) return;
     const toT = target ?? c.target.clone();
     const fromT = c.target.clone();
     const fromP = camera.position.clone();
-    const toP = fromP.clone();
-    if (target) {
+    const toP = toPos ? toPos.clone() : fromP.clone();
+    if (target && !toPos) {
       // Keep the way the visitor is facing; settle at a comfortable angle and distance.
       const az = Math.atan2(fromP.x - fromT.x, fromP.z - fromT.z);
       toP.set(
@@ -85,13 +89,22 @@ export function CameraRig() {
     c.update();
   };
 
+  // Lens and pose for the viewport: set on mount and when the aspect changes, until the visitor moves the camera.
   useEffect(() => {
     const c = controls.current;
-    if (!c) return;
-    c.object.position.copy(HOME.position);
-    c.target.copy(HOME.target);
+    const cam = camera as THREE.PerspectiveCamera;
+    if (!c || view !== "orbit" || size.height === 0) return;
+    cam.fov = home.fov;
+    cam.updateProjectionMatrix();
+    cameraStatus.fov = home.fov;
+    cameraStatus.distance = home.distance;
+    if (moved.current || getState().selected) return;
+    const { position, target } = homePose();
+    cam.position.copy(position);
+    c.target.copy(target);
     c.update();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [home, view, size.height]);
 
   // The walking views take over the camera: remember the orbit pose going out, restore it coming back.
   useEffect(() => {
@@ -115,13 +128,26 @@ export function CameraRig() {
   // A selection or an explicit flight request moves the camera; closing the panel recentres the view.
   const flightKey = flight?.nonce ?? 0;
   const lastFlight = useRef(flightKey);
+  const wasSelected = useRef(false);
   useEffect(() => {
     if (view !== "orbit") return;
+    const closed = wasSelected.current && !selected;
+    wasSelected.current = !!selected;
     // A flight request counts once; coming back from walking must not replay an old one.
     const fresh = flightKey !== lastFlight.current;
     lastFlight.current = flightKey;
     const id = selected ?? (fresh ? flight?.building : null) ?? null;
-    if (!id) return go(null, [0, 0]);
+    if (!id) {
+      // Closing a panel returns to the default view for this window; it never replays an old flight.
+      if (closed) {
+        const { position, target } = homePose();
+        cameraStatus.homes += 1;
+        moved.current = false;
+        return go(target, [0, 0], position);
+      }
+      return go(null, [0, 0]);
+    }
+    moved.current = true;
     const [x, z] = BUILDINGS[id].pos;
     const framed = frameTarget([x, z], panel(), { w: size.width, h: size.height });
     go(new THREE.Vector3(...framed.lookAt), selected ? framed.offsetPx : [0, 0]);
@@ -161,7 +187,8 @@ export function CameraRig() {
       ref={controls}
       makeDefault
       enabled={view === "orbit"}
-      enableDamping
+      enableDamping={!reducedMotion()}
+      onStart={() => void (moved.current = true)}
       screenSpacePanning={false}
       minPolarAngle={POLAR[0]}
       maxPolarAngle={POLAR[1]}

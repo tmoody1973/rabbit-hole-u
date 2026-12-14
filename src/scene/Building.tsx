@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { Html, useGLTF } from "@react-three/drei";
 import type { BuildingId } from "../shared/types";
 import { BUILDINGS, STEP_SCALE, type Step } from "./layout";
+import { ErrorBoundary } from "../shared/ErrorBoundary";
+import { OnAirSign } from "./OnAirSign";
 import { sceneStatus } from "./kit";
 
 export interface BuildingProps {
@@ -14,6 +16,8 @@ export interface BuildingProps {
   dimLabel?: string;
   /** Lens highlight, 0 to 1 (U6). */
   glow?: number;
+  /** Keyboard focus: a gold ring on the ground and a glow on the walls (WCAG 2.4.7). */
+  focused?: boolean;
   /** A ghosted building shows this line instead of its contents (Time lens: "opens in May"). */
   ghost?: string;
   /** Pointer hover (mouse or pen) and click or tap; the camera and card live outside this file. */
@@ -140,8 +144,26 @@ function Stand({ id }: { id: BuildingId }) {
   );
 }
 
+/** A flat gold frame around the forecourt, drawn on top so no lawn or path hides it. */
+function FocusRing({ id }: { id: BuildingId }) {
+  const geo = useMemo(() => {
+    const [w, d] = BUILDINGS[id].footprint.map((v) => v * STEP_SCALE[2] + 2.4);
+    const outer = new THREE.Shape().moveTo(-w / 2, -d / 2).lineTo(w / 2, -d / 2).lineTo(w / 2, d / 2).lineTo(-w / 2, d / 2).closePath();
+    const t = 0.35;
+    outer.holes.push(new THREE.Path().moveTo(-w / 2 + t, -d / 2 + t).lineTo(-w / 2 + t, d / 2 - t).lineTo(w / 2 - t, d / 2 - t).lineTo(w / 2 - t, -d / 2 + t).closePath());
+    const g = new THREE.ShapeGeometry(outer);
+    g.rotateX(-Math.PI / 2);
+    return g;
+  }, [id]);
+  return (
+    <mesh name="focus-ring" geometry={geo} position={[0, 0.09, 0]} renderOrder={5}>
+      <meshBasicMaterial color="#E0A12B" toneMapped={false} depthTest={false} transparent />
+    </mesh>
+  );
+}
+
 export function Building(props: BuildingProps) {
-  const { id, step, dimLabel, ghost, lit, onHover, onPick } = props;
+  const { id, step, dimLabel, ghost, lit, focused, onHover, onPick } = props;
   const spot = BUILDINGS[id];
   const k = STEP_SCALE[step];
   const label = ghost ?? (!lit ? dimLabel : undefined);
@@ -165,10 +187,15 @@ export function Building(props: BuildingProps) {
       }}
     >
       <group scale={k}>
-        <Suspense fallback={<Stand id={id} />}>
-          <Model {...props} />
-        </Suspense>
+        {id === "station" && <OnAirSign />}
+        {/* A 404 or corrupt GLB leaves the stand-in box up instead of unmounting the scene. */}
+        <ErrorBoundary fallback={<Stand id={id} />}>
+          <Suspense fallback={<Stand id={id} />}>
+            <Model {...props} glow={focused ? Math.max(props.glow ?? 0, 0.8) : props.glow} />
+          </Suspense>
+        </ErrorBoundary>
       </group>
+      {focused && <FocusRing id={id} />}
       {label && (
         <Html position={[0, (heights[id] ?? spot.footprint[0] * 0.7) * k + 0.8, 0]} center zIndexRange={[5, 0]}>
           <span className="pointer-events-none whitespace-nowrap rounded-full bg-ink/80 px-3 py-1 font-sans text-xs text-paper">

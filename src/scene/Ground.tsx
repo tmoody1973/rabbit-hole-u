@@ -20,12 +20,20 @@ function grassTexture() {
   for (let i = 0; i < 260; i++) {
     const x = r() * size, y = r() * size, rad = 4 + r() * 22;
     const light = r() > 0.5;
-    const grad = g.createRadialGradient(x, y, 0, x, y, rad);
-    grad.addColorStop(0, light ? "rgba(178,206,98,0.35)" : "rgba(92,132,48,0.3)");
-    grad.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = grad;
-    // Draw wrapped copies so the tile repeats without seams.
-    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) g.fillRect(x - rad + dx, y - rad + dy, rad * 2, rad * 2);
+    // Wrapped copies so the tile repeats without seams: translate the whole blob (gradient included) by a tile.
+    for (const dx of [-size, 0, size]) {
+      for (const dy of [-size, 0, size]) {
+        if (x + dx + rad < 0 || x + dx - rad > size || y + dy + rad < 0 || y + dy - rad > size) continue;
+        g.save();
+        g.translate(dx, dy);
+        const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+        grad.addColorStop(0, light ? "rgba(178,206,98,0.35)" : "rgba(92,132,48,0.3)");
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = grad;
+        g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+        g.restore();
+      }
+    }
   }
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -40,7 +48,8 @@ function pathGeometry() {
   // Each walk sits a hair above the last so crossings never share a plane.
   PATHS.forEach((p, i) => {
     const { center: [x, z], size: [len, w], rot } = pathBox(p);
-    const ye = Y_EDGE + i * 0.001, yp = Y_PATH + i * 0.0015;
+    // Wide spacing and the orbit near plane (6) keep crossings and caps from z-fighting at camera distances near 90.
+    const ye = Y_EDGE + i * 0.0006, yp = Y_PATH + i * 0.002;
     // One capsule per walk: round ends so walks meet without notches, and no face overlaps its own walk.
     const walk = (width: number, y: number, color: string) => {
       const g = new THREE.ShapeGeometry(new THREE.Shape(capsule(len + width, width / 2).getPoints(10)));
