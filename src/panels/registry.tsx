@@ -3,6 +3,7 @@ import { BUILDINGS } from "../scene/layout";
 import type { CampusPayload, RequestState } from "../shared/api";
 import type { BuildingId } from "../shared/types";
 import { select, useApp } from "../state/store";
+import { LecturePanel } from "./LecturePanel";
 import { LibraryPanel } from "./LibraryPanel";
 import { AsyncBody, PanelShell } from "./PanelShell";
 import { WorkshopPanel } from "./WorkshopPanel";
@@ -16,6 +17,7 @@ export interface PanelProps {
 export const PANELS: Partial<Record<BuildingId, ComponentType<PanelProps>>> = {
   workshop: WorkshopPanel,
   library: LibraryPanel,
+  lecture_hall: LecturePanel,
 };
 
 /** Renders the panel for the selected building; buildings without a panel yet get a placeholder in the shell. */
