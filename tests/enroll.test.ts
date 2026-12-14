@@ -52,6 +52,41 @@ describe("rate limit and reuse", () => {
     expect(started).toEqual([again.campusId]);
   });
 
+  it("8 parallel enrollments start at most 5 pipelines and queue the rest", async () => {
+    const r = await Promise.all(Array.from({ length: 8 }, (_, i) => enrollRequest({ username: `par${i}` }, deps())));
+    expect(started.length).toBeLessThanOrEqual(5);
+    expect(r.filter((x) => (x.body as { status: string }).status === "queued").length).toBe(8 - started.length);
+    expect((await db.query<any>("select count(*)::int n from enroll_log")).rows[0].n).toBe(started.length); // queued ones gave their slot back
+  });
+
+  it("two pollers on two queued campuses cannot exceed the cap", async () => {
+    for (let i = 1; i <= 4; i++) await enrollRequest({ username: `fill${i}` }, deps()); // 4 of 5 slots used
+    await db.query<any>("insert into campuses (id, username, status) values ('q1', 'qa', 'queued'), ('q2', 'qb', 'queued')");
+    const before = started.length;
+    await Promise.all([enrollStatus("qa", deps()), enrollStatus("qb", deps())]);
+    expect(started.length - before).toBe(1); // only one slot was left
+    const left = (await db.query<any>("select status from campuses where id in ('q1','q2') order by id")).rows.map((r: any) => r.status).sort();
+    expect(left).toEqual(["enrolling", "queued"]);
+  });
+
+  it("marks the campus error (step null) when the background start fails, and it can be retried", async () => {
+    const failing = { db, start: async () => { throw new Error("boom"); } };
+    const r = await enrollRequest({ username: "flaky" }, failing);
+    expect(r.body).toMatchObject({ status: "error" });
+    const row = (await db.query<any>("select status, step, error from campuses where username = 'flaky'")).rows[0];
+    expect(row).toEqual({ status: "error", step: null, error: "failed" });
+    expect((await enrollStatus("flaky", failing)).body).toMatchObject({ status: "error", error: "failed" });
+    const again = await enrollRequest({ username: "flaky" }, deps());
+    expect(again.body).toMatchObject({ status: "enrolling" });
+  });
+
+  it("reports a campus past expires_at as expired (404)", async () => {
+    await db.query<any>("insert into campuses (id, username, status, expires_at) values ('v_x', 'gone', 'ready', now() - interval '1 hour')");
+    const r = await enrollStatus("gone", deps());
+    expect(r.status).toBe(404);
+    expect(r.body).toMatchObject({ message: expect.stringContaining("expired") });
+  });
+
   it("rejects a bad username with 400", async () => {
     expect((await enrollRequest({ username: "../etc" }, deps())).status).toBe(400);
   });
@@ -92,16 +127,45 @@ describe("pipeline", () => {
 });
 
 describe("expireVisitors", () => {
-  it("deletes an 8-day-old visitor and everything under it, and keeps a 6-day-old one", async () => {
+  // one row per table that carries campus_id, so a new table without a delete here fails this test
+  const ROWS: Record<string, (id: string) => [string, unknown[]]> = {
+    items: (id) => ["insert into items (id, campus_id, source, building, title, url, happened_at) values ($1,$1,'github_repo','workshop','t','u','2026-01-01')", [id]],
+    passages: (id) => ["insert into items (id, campus_id, source, building, title, url, happened_at) values ($1||'p',$1,'github_repo','workshop','t','u','2026-01-01')", [id]],
+    courses: (id) => ["insert into courses (id, campus_id, code) values ($1,$1,'X 1')", [id]],
+    reading_lists: (id) => ["insert into reading_lists (project_item_id, source_item_id, campus_id) values ($1||'a','b',$1)", [id]],
+    pages: (id) => ["insert into pages (id, campus_id, openui) values ($1,$1,'x')", [id]],
+    requests: (id) => ["insert into requests (campus_id) values ($1)", [id]],
+    pa_lines: (id) => ["insert into pa_lines (id, campus_id) values ($1,$1)", [id]],
+    prose: (id) => ["insert into prose (id, campus_id) values ($1,$1)", [id]],
+    committee: (id) => ["insert into committee (campus_id, seat) values ($1,'chair')", [id]],
+    receipts: (id) => ["insert into receipts (campus_id) values ($1)", [id]],
+    campus_migrations: (id) => ["insert into campus_migrations (name, campus_id) values ($1,$1)", [id]],
+  };
+
+  it("empties every campus_id table for an 8-day-old visitor and leaves a 6-day-old one whole", async () => {
+    const tables = (await db.query<any>("select distinct table_name from information_schema.columns where column_name = 'campus_id' and table_schema = 'public'")).rows.map((r: any) => r.table_name).sort();
+    expect(tables).toEqual([...Object.keys(ROWS), "campuses"].filter((t) => t !== "campuses").sort()); // campuses has no campus_id column
     for (const [id, days] of [["v_8", 8], ["v_6", 6]] as const) {
       await db.query<any>("insert into campuses (id, username, status, created_at, expires_at) values ($1, $1, 'ready', now() - $2 * interval '1 day', now() - $2 * interval '1 day' + interval '7 days')", [id, days]);
-      await db.query<any>("insert into items (id, campus_id, source, building, title, url, happened_at) values ($1, $2, 'github_repo', 'workshop', 't', 'u', '2026-01-01')", [`${id}:i`, id]);
-      await db.query<any>("insert into passages (item_id, campus_id, position, body) values ($1, $2, 0, 'b')", [`${id}:i`, id]);
-      await db.query<any>("insert into committee (campus_id, seat) values ($1, 'chair')", [id]);
+      for (const t of Object.keys(ROWS)) {
+        if (t === "passages") continue;
+        const [sql, p] = ROWS[t](id);
+        await db.query<any>(sql, p);
+      }
+      await db.query<any>("insert into passages (item_id, campus_id, position, body) values ($1, $1, 0, 'b')", [id]);
     }
     expect(await expireVisitors(db)).toBe(1);
-    const left = (t: string) => db.query<any>(`select distinct campus_id from ${t} order by 1`).then((r) => r.rows.map((x: any) => x.campus_id));
-    for (const t of ["items", "passages", "committee"]) expect(await left(t)).toEqual(["v_6"]);
+    for (const t of tables) {
+      const ids = (await db.query<any>(`select distinct campus_id from ${t} order by 1`)).rows.map((x: any) => x.campus_id);
+      expect(ids, t).toEqual(["v_6"]);
+    }
     expect((await db.query<any>("select id from campuses")).rows).toEqual([{ id: "v_6" }]);
+  });
+
+  it("sweeps campuses stuck enrolling for 30 minutes to error, leaving fresh ones alone", async () => {
+    await db.query<any>("insert into campuses (id, username, status, step, created_at, expires_at) values ('v_stuck','s','enrolling','stars', now() - interval '40 minutes', now() + interval '7 days'), ('v_fresh','f','enrolling','repos', now(), now() + interval '7 days')");
+    await expireVisitors(db);
+    const rows = (await db.query<any>("select id, status, step, error from campuses order by id")).rows;
+    expect(rows).toEqual([{ id: "v_fresh", status: "enrolling", step: "repos", error: null }, { id: "v_stuck", status: "error", step: null, error: "failed" }]);
   });
 });

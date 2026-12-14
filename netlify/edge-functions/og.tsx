@@ -9,6 +9,12 @@ import { cardKey, cardTree, cleanId, loadCard, type Card, type Sql } from "../ed
 const ASSETS = ["satori-layout.wasm", "resvg.wasm", "seal.png", "space-grotesk-latin-700-normal.woff", "inter-latin-400-normal.woff", "inter-latin-600-normal.woff"] as const;
 let engine: Promise<{ satori: any; Resvg: any; fonts: any[]; seal: string }> | undefined;
 const pngs = new Map<string, { key: string; png: Uint8Array }>();
+const MAX_PNGS = 50;
+const remember = (id: string, v: { key: string; png: Uint8Array }) => {
+  pngs.delete(id);
+  pngs.set(id, v);
+  if (pngs.size > MAX_PNGS) pngs.delete(pngs.keys().next().value as string); // Map keeps insertion order: drop the oldest
+};
 
 async function boot(origin: string) {
   const [layout, resvgWasm, seal, grotesk, inter4, inter6] = await Promise.all(
@@ -57,17 +63,25 @@ export default async (req: Request): Promise<Response> => {
       "content-type": "image/png",
       etag,
       // The title can change (committee rerun), so the CDN copy is short-lived and may serve stale while it refreshes.
-      "cache-control": card.pending ? "public, max-age=0, s-maxage=60" : "public, max-age=0, s-maxage=300, stale-while-revalidate=86400",
+      // A visitor's card is deleted with the campus after 7 days, so it may only linger an hour; the owner's may linger a day.
+      "cache-control": card.pending ? "public, max-age=0, s-maxage=60" : `public, max-age=0, s-maxage=300, stale-while-revalidate=${id === "owner" ? 86400 : 3600}`,
     };
     if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
     let hit = pngs.get(id);
     if (hit?.key !== key) {
       hit = { key, png: await renderPng(card, url.origin) };
-      pngs.set(id, hit);
+      remember(id, hit);
     }
     return new Response(hit.png as BodyInit, { headers });
   } catch (e) {
     console.error("og failed", id, e);
+    // Link previews stay alive: a static card (the seal and the university's name) instead of an error.
+    try {
+      const r = await fetch(new URL("/og-assets/default-card.png", url.origin));
+      if (r.ok) return new Response(await r.arrayBuffer(), { headers: { "content-type": "image/png", "cache-control": "public, max-age=0, s-maxage=60" } });
+    } catch (e2) {
+      console.error("og default card failed", e2);
+    }
     return text("The registrar could not draw that card. Try again.", 500);
   }
 };

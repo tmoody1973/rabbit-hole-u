@@ -51,7 +51,11 @@ function tagInput(i: Item) {
 }
 const cleanTag = (t: unknown) => String(t).toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-export async function tagAll(items: Item[], spend: Spend, cache: Cache): Promise<Map<string, string[]>> {
+/**
+ * `concurrency` batches run at once in waves. Each wave sees the vocabulary as it stood when the wave began and its
+ * results are applied in batch order, so a given input always tags the same; 1 (the owner run) is fully sequential.
+ */
+export async function tagAll(items: Item[], spend: Spend, cache: Cache, concurrency = 1): Promise<Map<string, string[]>> {
   const tags = new Map<string, string[]>();
   const freq = new Map<string, number>();
   const todo: Item[] = [];
@@ -60,26 +64,29 @@ export async function tagAll(items: Item[], spend: Spend, cache: Cache): Promise
     if (hit) { tags.set(i.id, hit); hit.forEach((t) => freq.set(t, (freq.get(t) ?? 0) + 1)); } else todo.push(i);
   }
   log(`tags: ${items.length - todo.length} cached, ${todo.length} to tag`);
-  for (let b = 0; b < todo.length; b += 50) {
-    const batch = todo.slice(b, b + 50);
+  const system = "You tag items from one person's 2026 (code repos, starred repos, hackathon entries, audiobooks, podcast episodes, songs). " +
+    "Give each item 1 to 3 short lowercase topic tags: broad subjects (for code: the domain such as mcp, voice-agents, 3d-web, devtools; for music: genres such as jazz, hip-hop, afrobeat, soul; for books and podcasts: the subject). " +
+    'Return JSON {"tags": {"0": ["tag"], "1": [...]}} keyed by the item number.';
+  const BATCH = 50;
+  for (let w = 0; w < todo.length; w += BATCH * concurrency) {
     const vocab = [...freq].sort((a, c) => c[1] - a[1]).slice(0, 80).map(([t]) => t);
-    const user = `Known tags so far (reuse when they fit): ${vocab.join(", ") || "none yet"}\n\nItems:\n` +
-      batch.map((i, n) => `${n}. ${JSON.stringify(tagInput(i))}`).join("\n");
-    const system = "You tag items from one person's 2026 (code repos, starred repos, hackathon entries, audiobooks, podcast episodes, songs). " +
-      "Give each item 1 to 3 short lowercase topic tags: broad subjects (for code: the domain such as mcp, voice-agents, 3d-web, devtools; for music: genres such as jazz, hip-hop, afrobeat, soul; for books and podcasts: the subject). " +
-      'Return JSON {"tags": {"0": ["tag"], "1": [...]}} keyed by the item number.';
-    let got: Record<string, string[]> = {};
-    try { got = parseJson<{ tags: Record<string, string[]> }>((await spend.call({ ...ROLES.tag, system, user, maxTokens: 4000, json: true, purpose: "derive:tags" })).text).tags ?? {}; }
-    catch (e) { if (String((e as Error).message).startsWith("Spend cap")) throw e; log("WARN: tag batch failed, using fallback tags:", (e as Error).message.slice(0, 120)); }
-    batch.forEach((i, n) => {
-      const t = [...new Set((got[String(n)] ?? []).map(cleanTag).filter(Boolean))].slice(0, 3);
+    const batches: Item[][] = [];
+    for (let b = w; b < Math.min(todo.length, w + BATCH * concurrency); b += BATCH) batches.push(todo.slice(b, b + BATCH));
+    const answers = await Promise.all(batches.map(async (batch) => {
+      const user = `Known tags so far (reuse when they fit): ${vocab.join(", ") || "none yet"}\n\nItems:\n` +
+        batch.map((i, n) => `${n}. ${JSON.stringify(tagInput(i))}`).join("\n");
+      try { return parseJson<{ tags: Record<string, string[]> }>((await spend.call({ ...ROLES.tag, system, user, maxTokens: 4000, json: true, purpose: "derive:tags" })).text).tags ?? {}; }
+      catch (e) { if (String((e as Error).message).startsWith("Spend cap")) throw e; log("WARN: tag batch failed, using fallback tags:", (e as Error).message.slice(0, 120)); return {} as Record<string, string[]>; }
+    }));
+    batches.forEach((batch, k) => batch.forEach((i, n) => {
+      const t = [...new Set((answers[k][String(n)] ?? []).map(cleanTag).filter(Boolean))].slice(0, 3);
       const final = t.length ? t : [cleanTag(i.meta.language ?? i.meta.genre ?? i.source) || i.source];
       tags.set(i.id, final);
       if (t.length) cache.set("tags", i.id, sha([V, tagInput(i)]), final);
       final.forEach((x) => freq.set(x, (freq.get(x) ?? 0) + 1));
-    });
+    }));
     cache.flush();
-    log(`tags: ${Math.min(b + 50, todo.length)}/${todo.length}, spent $${spend.total().toFixed(3)}`);
+    log(`tags: ${Math.min(w + BATCH * concurrency, todo.length)}/${todo.length}, spent $${spend.total().toFixed(3)}`);
   }
   return tags;
 }

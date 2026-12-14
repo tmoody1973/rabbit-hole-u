@@ -77,6 +77,14 @@ describe("injectMeta", () => {
     expect(out.match(/og:title/g)).toHaveLength(1);
     expect(out).not.toContain("old");
   });
+  it("keeps $-patterns in a degree title literal instead of treating them as replacement tokens", () => {
+    const evil = metaFor({ ...card, degree: "BA $' in $& x $$ y $`" }, "https://x.test/og/owner.png", "https://x.test/t/p1");
+    const html = "<html><head><title>R</title></head><body>BODY</body></html>";
+    const out = injectMeta(html, evil);
+    expect(out).toContain("BA $' in $&amp; x $$ y $`"); // escaped, not expanded
+    expect(out.match(/<\/head>/g)).toHaveLength(1);
+    expect(out.match(/BODY/g)).toHaveLength(1);
+  });
   it("leaves a document with no head alone", () => {
     expect(injectMeta("plain", m)).toBe("plain");
   });

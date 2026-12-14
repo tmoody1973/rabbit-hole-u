@@ -24,7 +24,11 @@ export function musicToken({ env = process.env, now = Date.now }: Deps = {}): { 
 
   const { APPLE_MUSIC_KEY_ID: kid, APPLE_TEAM_ID: iss } = env;
   const pem = (env.APPLE_MUSIC_PRIVATE_KEY ?? "").replace(/\\n/g, "\n"); // env UIs often store the .p8 on one line
-  if (!kid || !iss || !pem.includes("PRIVATE KEY")) return { status: 503 };
+  if (!kid || !iss || !pem.includes("PRIVATE KEY")) {
+    // Which piece is missing, never the values.
+    console.error(`music-token not configured: key id ${kid ? "set" : "missing"}, team id ${iss ? "set" : "missing"}, private key ${pem.includes("PRIVATE KEY") ? "ok" : "missing or malformed"}`);
+    return { status: 503 };
+  }
 
   const exp = iat + LIFETIME_S;
   const head = `${b64({ alg: "ES256", kid })}.${b64({ iss, iat, exp })}`;

@@ -20,8 +20,9 @@ export type Call = (o: Omit<CallOpts, "campusId">) => Promise<{ text: string; re
 export interface Spend { call: Call; total: () => number }
 
 /** Wraps callModel: receipts go to a jsonl file, rate limits are retried, a run that passes the cap aborts. */
-export function makeSpend(receiptsFile: string, cap = 5, callFn: CallFn = callModel, wait = sleep): Spend {
+export function makeSpend(receiptsFile: string, cap = 5, callFn: CallFn = callModel, wait = sleep, maxSleepMs = Infinity): Spend {
   let total = 0;
+  let slept = 0; // total backoff so far: a visitor run gives up rather than sleep past its budget
   const record = async (r: Receipt & { campusId: string }) => { appendFileSync(receiptsFile, JSON.stringify(r) + "\n"); };
   const call: Call = async (o) => {
     for (let attempt = 1; ; attempt++) {
@@ -34,7 +35,10 @@ export function makeSpend(receiptsFile: string, cap = 5, callFn: CallFn = callMo
       } catch (e) {
         const msg = String((e as Error)?.message ?? e);
         if (msg.startsWith("Spend cap") || attempt >= 5 || !/429|rate|overload|503|529|timeout|ECONNRESET/i.test(msg)) throw e;
-        await wait(15_000 * attempt);
+        const delay = 15_000 * attempt;
+        if (slept + delay > maxSleepMs) throw e;
+        slept += delay;
+        await wait(delay);
       }
     }
   };

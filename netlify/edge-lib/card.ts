@@ -82,5 +82,5 @@ export function injectMeta(html: string, m: ReturnType<typeof metaFor>): string 
     ["name", "description", m.description],
   ].map(([attr, key, val]) => `<meta ${attr}="${key}" content="${esc(val)}" />`).join("\n    ");
   const stripped = html.replace(/<meta\s+(?:property|name)=["'](?:og:[^"']*|twitter:[^"']*|description)["'][^>]*>\s*/gi, "");
-  return /<\/head>/i.test(stripped) ? stripped.replace(/<\/head>/i, `    ${tags}\n  </head>`) : stripped;
+  return /<\/head>/i.test(stripped) ? stripped.replace(/<\/head>/i, () => `    ${tags}\n  </head>`) : stripped;
 }
