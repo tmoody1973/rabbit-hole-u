@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WRHU voice test</title>
+<style>
+ body{font:16px/1.5 Inter,system-ui,sans-serif;background:#FBF7EF;color:#1F2A2E;max-width:640px;margin:40px auto;padding:0 20px}
+ h1{font-family:"Space Grotesk",system-ui;margin:0 0 4px} p.sub{margin:0 0 24px;color:#3F4F57}
+ button{font:600 18px "Space Grotesk",system-ui;background:#D9452B;color:#FBF7EF;border:0;border-radius:999px;padding:14px 28px;min-height:44px;cursor:pointer}
+ button.on{background:#2E6B4F} #status{margin:16px 0;font-weight:600}
+ #log{background:#fff;border:1px solid #e6dfd0;border-radius:12px;padding:12px 16px;font:13px/1.5 ui-monospace,monospace;white-space:pre-wrap;min-height:120px}
+ .tool{color:#6B5BB5} .rcpt{color:#2F7F86} .err{color:#D9452B}
+</style></head><body>
+<h1>WRHU · ON AIR test</h1>
+<p class="sub">Press Talk, allow the microphone, then ask: <em>"How many hackathons did Tarik enter this year?"</em></p>
+<button id="talk">Talk</button>
+<div id="status">Off the air.</div>
+<div id="log"></div>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const log = (msg, cls = "") => { const d = document.createElement("div"); d.className = cls; d.textContent = msg; $("log").append(d); (window.__log ||= []).push(msg); };
+let pc, dc, stream;
+
+async function start() {
+  $("status").textContent = "Tuning in…";
+  const tok = await fetch("/api/spike/voice-token").then((r) => r.json());
+  if (!tok.value) throw new Error(tok.error || "no token");
+  log(`key minted (${tok.model}), expires in 2 min`);
+  pc = new RTCPeerConnection();
+  const audio = new Audio(); audio.autoplay = true;
+  pc.ontrack = (e) => { audio.srcObject = e.streams[0]; };
+  stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  pc.addTrack(stream.getTracks()[0]);
+  dc = pc.createDataChannel("oai-events");
+  dc.onmessage = (e) => onEvent(JSON.parse(e.data));
+  const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+  const r = await fetch("https://api.openai.com/v1/realtime/calls", { method: "POST", body: offer.sdp, headers: { Authorization: `Bearer ${tok.value}`, "Content-Type": "application/sdp" } });
+  if (!r.ok) throw new Error(`call failed ${r.status}`);
+  await pc.setRemoteDescription({ type: "answer", sdp: await r.text() });
+  $("status").textContent = "ON AIR. Ask a question."; $("talk").textContent = "Stop"; $("talk").classList.add("on");
+  setTimeout(stop, 120000);
+}
+
+async function onEvent(ev) {
+  if (ev.type === "conversation.item.input_audio_transcription.completed") log(`you: ${ev.transcript}`);
+  if (ev.type === "response.output_audio_transcript.done") log(`WRHU: ${ev.transcript}`);
+  if (ev.type === "error") log(`error: ${ev.error?.message}`, "err");
+  if (ev.type === "response.function_call_arguments.done" && ev.name === "ask_registrar") {
+    const { question } = JSON.parse(ev.arguments || "{}");
+    log(`tool call → ask_registrar("${question}")`, "tool");
+    const res = await fetch("/api/spike/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) }).then((r) => r.json());
+    const rc = res.receipt || {};
+    log(`receipt: via ${rc.via} · ${rc.model} · ${rc.tokensIn}+${rc.tokensOut} tokens · ${rc.ms} ms · cites ${(res.itemIds || []).join(", ")}`, "rcpt");
+    dc.send(JSON.stringify({ type: "conversation.item.create", item: { type: "function_call_output", call_id: ev.call_id, output: JSON.stringify(res) } }));
+    dc.send(JSON.stringify({ type: "response.create" }));
+  }
+}
+
+function stop() {
+  stream?.getTracks().forEach((t) => t.stop()); pc?.close(); pc = null;
+  $("status").textContent = "Off the air."; $("talk").textContent = "Talk"; $("talk").classList.remove("on");
+}
+
+$("talk").onclick = () => (pc ? stop() : start().catch((e) => { log(String(e.message || e), "err"); $("status").textContent = e.name === "NotAllowedError" ? "Microphone blocked. Allow it and try again." : "Could not go on air."; stop(); }));
+</script></body></html>

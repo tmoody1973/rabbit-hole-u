@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rhythm Lab Radio 2026 wrapped</title>
+<meta name="claude:search" content="A year-in-review page for the radio show Rhythm Lab Radio covering its 2026 playlists. It shows total tracks and artists played, the most-played artists, how much of the music was new to the show, the releases and record labels played most, and the themed specials. Dark single-page layout styled like a radio dial, similar to a music streaming year-end wrapped summary.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one column of "bands" on a radio-dial ruler; numbers set huge in a condensed industrial face */
+  --ink:#16122b; --panel:#211b3d; --line:#3a3260; --paper:#f3ead9; --muted:#a79fc4;
+  --signal:#ff6b3d; --glow:#ffc857;
+  --display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--ink)}
+body{margin:0;background:var(--ink);color:var(--paper);font:400 16px/1.55 var(--body)}
+.wrap{max-width:980px;margin:0 auto;padding:0 20px}
+h1,h2{font-family:var(--display);text-transform:uppercase;line-height:.92;margin:0;text-wrap:balance}
+h2{font-size:clamp(34px,6vw,56px);font-weight:800;letter-spacing:.01em}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--glow)}
+.note{color:var(--muted);font-size:14px;max-width:65ch}
+section{padding:56px 0;border-top:1px solid var(--line)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{padding:44px 0 40px}
+.hero h1{font-size:clamp(64px,15vw,168px);font-weight:900;margin-top:18px}
+.hero h1 span{color:var(--signal)}
+.dial{position:relative;height:46px;margin:34px 0 10px;border-bottom:1px solid var(--line);
+  background:repeating-linear-gradient(90deg,var(--muted) 0 1px,transparent 1px 10px) bottom/100% 12px no-repeat,
+             repeating-linear-gradient(90deg,var(--paper) 0 1px,transparent 1px 50px) bottom/100% 24px no-repeat}
+.dial i{position:absolute;left:18.9%;top:0;bottom:-6px;width:3px;background:var(--signal);box-shadow:0 0 14px var(--signal);animation:tune 1.4s cubic-bezier(.2,.8,.2,1) both}
+@keyframes tune{from{left:82%}}
+.dial b{position:absolute;left:calc(18.9% + 12px);top:0;font:500 12px/1 var(--mono);color:var(--signal);letter-spacing:.1em}
+.lede{font-size:clamp(18px,2.4vw,22px);max-width:60ch;margin:22px 0 0}
+.lede strong{color:var(--glow);font-weight:600}
+</style>
+<header class="hero wrap">
+  <div class="eyebrow">Rhythm Lab Radio · year in review</div>
+  <h1>2026<br><span>Wrapped</span></h1>
+  <div class="dial" aria-hidden="true"><i></i><b>88.9</b></div>
+  <p class="lede">Thirty-nine shows. <strong>1,038 different tracks</strong>. Almost none of them played twice. Here is what a year of Rhythm Lab sounded like, counted from the playlists.</p>
+  <p class="note">Covers playlists dated January 9 to December 4, 2026.</p>
+</header>
+
+<style>
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
+.tile{background:var(--ink);padding:22px 18px}
+.tile .big{font:900 clamp(44px,8vw,84px)/.9 var(--display);color:var(--paper)}
+.tile p{margin:8px 0 0;color:var(--muted);font-size:14px}
+@media (max-width:640px){.tiles{grid-template-columns:repeat(2,1fr)}}
+</style>
+<div class="wrap">
+  <div class="tiles">
+    <div class="tile"><div class="big">39</div><p>shows aired</p></div>
+    <div class="tile"><div class="big">1,101</div><p>songs played</p></div>
+    <div class="tile"><div class="big">1,038</div><p>different tracks</p></div>
+    <div class="tile"><div class="big">770</div><p>artist billings</p></div>
+  </div>
+</div>
+
+<style>
+.split{display:flex;height:64px;margin:26px 0 12px;border:1px solid var(--line)}
+.split div{display:flex;align-items:center;padding:0 14px;font:800 26px/1 var(--display);min-width:0}
+.split .a{flex:642;background:var(--signal);color:var(--ink)}
+.split .b{flex:396;background:var(--panel);color:var(--paper)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 28px;font-size:14px;color:var(--muted)}
+.legend b{color:var(--paper);font-weight:600}
+</style>
+<section class="wrap">
+  <div class="eyebrow">Fresh air</div>
+  <h2>62% had never been on the show</h2>
+  <div class="split" role="img" aria-label="642 tracks new to the show, 396 returning">
+    <div class="a">642</div><div class="b">396</div>
+  </div>
+  <div class="legend">
+    <span><b>642</b> tracks aired on Rhythm Lab for the first time</span>
+    <span><b>396</b> came back from earlier years</span>
+  </div>
+  <p class="note" style="margin-top:18px">Of the 642 first-timers, 469 came from regular new-music shows. The rest were older recordings and picks for the themed specials.</p>
+</section>
+
+<style>
+.bars{display:grid;gap:10px;margin-top:28px}
+.bar{display:grid;grid-template-columns:minmax(120px,210px) 1fr 54px;gap:12px;align-items:center}
+.bar .n{font-weight:500;overflow-wrap:anywhere}
+.bar .t{height:22px;background:var(--panel)}
+.bar .t i{display:block;height:100%;background:var(--signal)}
+.bar:nth-child(n+2) .t i{background:var(--glow)}
+.bar:nth-child(n+4) .t i{background:var(--muted)}
+.bar .v{text-align:right;font-size:14px;color:var(--muted)}
+.bar small{display:block;color:var(--muted);font-size:12px}
+@media (max-width:520px){.bar{grid-template-columns:1fr 54px}.bar .t{grid-column:1/-1;order:3;height:10px}}
+</style>
+<section class="wrap">
+  <div class="eyebrow">Most played</div>
+  <h2>Thundercat led the year</h2>
+  <div class="bars">
+    <div class="bar"><div class="n">Thundercat<small>7 shows</small></div><div class="t"><i style="width:100%"></i></div><div class="v num">9 plays</div></div>
+    <div class="bar"><div class="n">Adrian Younge<small>6 shows</small></div><div class="t"><i style="width:77.8%"></i></div><div class="v num">7</div></div>
+    <div class="bar"><div class="n">corto.alto<small>4 shows</small></div><div class="t"><i style="width:77.8%"></i></div><div class="v num">7</div></div>
+    <div class="bar"><div class="n">Sault<small>4 shows</small></div><div class="t"><i style="width:66.7%"></i></div><div class="v num">6</div></div>
+    <div class="bar"><div class="n">Jill Scott<small>4 shows</small></div><div class="t"><i style="width:66.7%"></i></div><div class="v num">6</div></div>
+    <div class="bar"><div class="n">aja monet<small>5 shows</small></div><div class="t"><i style="width:66.7%"></i></div><div class="v num">6</div></div>
+    <div class="bar"><div class="n">Cleo Sol<small>5 shows</small></div><div class="t"><i style="width:66.7%"></i></div><div class="v num">6</div></div>
+    <div class="bar"><div class="n">Roy Ayers<small>5 shows</small></div><div class="t"><i style="width:55.6%"></i></div><div class="v num">5</div></div>
+    <div class="bar"><div class="n">Makaya McCraven<small>4 shows</small></div><div class="t"><i style="width:55.6%"></i></div><div class="v num">5</div></div>
+    <div class="bar"><div class="n">James Blake<small>3 shows</small></div><div class="t"><i style="width:55.6%"></i></div><div class="v num">5</div></div>
+    <div class="bar"><div class="n">Alewya<small>5 shows</small></div><div class="t"><i style="width:55.6%"></i></div><div class="v num">5</div></div>
+    <div class="bar"><div class="n">Herbie Hancock<small>4 shows</small></div><div class="t"><i style="width:55.6%"></i></div><div class="v num">5</div></div>
+  </div>
+  <p class="note" style="margin-top:18px">Counted by artist billing. Adrian Younge's collaborations with ALA.NI (5 plays) and with Antonio Carlos &amp; Jocafi are counted separately, so his real footprint is larger.</p>
+</section>
+
+<style>
+.debut{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);margin-top:26px}
+.debut>div{background:var(--ink);padding:22px 18px}
+.debut .lead{background:var(--signal);color:var(--ink)}
+.debut h3{margin:0 0 6px;font:900 40px/.95 var(--display);text-transform:uppercase;overflow-wrap:anywhere}
+.debut .lead h3{font-size:64px}
+.debut p{margin:0;font-size:14px;color:var(--muted)}
+.debut .lead p{color:var(--ink)}
+.debut .tag{font:500 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--glow);margin-bottom:12px}
+.debut .lead .tag{color:var(--ink)}
+.roll{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;padding:0;list-style:none}
+.roll li{border:1px solid var(--line);padding:7px 12px;font-size:14px}
+.roll li b{font:500 12px/1 var(--mono);color:var(--glow);margin-left:8px}
+@media (max-width:720px){.debut{grid-template-columns:1fr}}
+</style>
+<section class="wrap">
+  <div class="eyebrow">New to the Lab</div>
+  <h2>More than 80 artists made their debut</h2>
+  <div class="debut">
+    <div class="lead"><div class="tag">Debut of the year</div><h3>IZCO</h3><p>Five plays across four shows, all from the East London producer's first album, POWERSCROFT. No other first-timer came close.</p></div>
+    <div><div class="tag">First time out front</div><h3>Momoko Gill</h3><p>Four plays from her debut album, Momoko. She first appeared on the show in 2025 alongside Matthew Herbert; this was her first year under her own name.</p></div>
+    <div><div class="tag">First time out front</div><h3>Bel Cobain</h3><p>Four plays, led by the Kizzy EP. Heard before only on a 2020 duet and a 2024 guest spot.</p></div>
+  </div>
+  <ul class="roll">
+    <li>Orquesta Akokan<b>3</b></li><li>Gayance<b>3</b></li><li>The Solomon Gundy Band<b>3</b></li>
+    <li>Owelu Dreamhouse<b>3</b></li><li>Skinshape<b>2</b></li><li>Karen y Los Remedios<b>2</b></li><li>Dawuna<b>2</b></li>
+    <li>Wonky Logic<b>2</b></li><li>ZAINAB<b>2</b></li><li>Shy One<b>2</b></li><li>District Five<b>2</b></li>
+    <li>Malcolm Strachan<b>2</b></li><li>Lovetempo<b>2</b></li><li>The Operator Sound INC.<b>2</b></li><li>megiapa<b>2</b></li>
+    <li>Latroit House Ensemble<b>2</b></li><li>dublon<b>2</b></li><li>Sparklmami<b>2</b></li><li>Memblem<b>2</b></li>
+    <li>DDK<b>2</b></li><li>Nana Rizinni<b>2</b></li><li>Scotti Dee<b>2</b></li><li>Sosyete<b>2</b></li><li>.idk.<b>2</b></li><li>7apes<b>2</b></li>
+  </ul>
+  <p class="note" style="margin-top:18px">Numbers are plays in 2026. A debut means the artist's name appears in no Rhythm Lab playlist before this year, as a lead or a guest, on a regular new-music show. About 60 more artists debuted with a single play. Some are new acts and some are established artists the show had not played before.</p>
+</section>
+
+<style>
+.months{display:grid;grid-template-columns:repeat(11,1fr);gap:6px;align-items:end;height:220px;margin-top:30px;border-bottom:1px solid var(--line)}
+.m{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:6px}
+.m i{display:block;width:100%;background:var(--panel);border-top:3px solid var(--glow)}
+.m.peak i{background:var(--signal);border-color:var(--signal)}
+.m span{font:500 12px/1 var(--mono);color:var(--muted)}
+.m.peak span{color:var(--signal)}
+.mlab{display:grid;grid-template-columns:repeat(11,1fr);gap:6px;margin-top:8px;font:500 11px/1 var(--mono);color:var(--muted);text-align:center;letter-spacing:.06em}
+</style>
+<section class="wrap">
+  <div class="eyebrow">New music by month</div>
+  <h2>May was the flood</h2>
+  <div class="months" role="img" aria-label="New-to-the-show tracks on regular shows by month, peaking at 95 in May">
+    <div class="m"><span>49</span><i style="height:51.6%"></i></div>
+    <div class="m"><span>35</span><i style="height:36.8%"></i></div>
+    <div class="m"><span>53</span><i style="height:55.8%"></i></div>
+    <div class="m"><span>23</span><i style="height:24.2%"></i></div>
+    <div class="m peak"><span>95</span><i style="height:100%"></i></div>
+    <div class="m"><span>41</span><i style="height:43.2%"></i></div>
+    <div class="m"><span>21</span><i style="height:22.1%"></i></div>
+    <div class="m"><span>39</span><i style="height:41.1%"></i></div>
+    <div class="m"><span>29</span><i style="height:30.5%"></i></div>
+    <div class="m"><span>51</span><i style="height:53.7%"></i></div>
+    <div class="m"><span>33</span><i style="height:34.7%"></i></div>
+  </div>
+  <div class="mlab"><span>JAN</span><span>FEB</span><span>MAR</span><span>APR</span><span>MAY</span><span>JUN</span><span>JUL</span><span>AUG</span><span>SEP</span><span>OCT</span><span>NOV</span></div>
+  <p class="note" style="margin-top:18px">Tracks new to the show on regular new-music shows, 469 in all. May had five shows. April gave two weeks to jazz specials.</p>
+</section>
+
+<style>
+.tbl{overflow-x:auto;margin-top:26px}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:15px}
+th{font:500 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:left;padding:0 10px 10px 0}
+td{padding:11px 10px 11px 0;border-top:1px solid var(--line);vertical-align:top}
+td.r,th.r{text-align:right;padding-right:0}
+td em{font-style:normal;color:var(--muted)}
+tr.top td{color:var(--glow)}
+tr.top td:first-child{font-weight:600}
+</style>
+<section class="wrap">
+  <div class="eyebrow">Releases of the year</div>
+  <h2>The records we kept going back to</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Artist</th><th>Release</th><th>Out</th><th class="r">Tracks aired</th></tr></thead>
+    <tbody>
+      <tr class="top"><td>Thundercat</td><td>Distracted</td><td class="num">Apr 3</td><td class="r num">6</td></tr>
+      <tr><td>corto.alto</td><td>SOME SMALL FORTUNE</td><td class="num">2026</td><td class="r num">4</td></tr>
+      <tr><td>Moonchild</td><td>Waves</td><td class="num">Feb 20</td><td class="r num">4</td></tr>
+      <tr><td>Ana Tijoux</td><td>97 <em>(EP)</em></td><td class="num">Mar 12</td><td class="r num">4</td></tr>
+      <tr><td>James Blake</td><td>Trying Times</td><td class="num">Mar 13</td><td class="r num">4</td></tr>
+      <tr><td>Antonio Carlos &amp; Jocafi</td><td>Jazz Is Dead 026</td><td class="num">Apr 3</td><td class="r num">4</td></tr>
+      <tr><td>Adrian Younge</td><td>Younge</td><td class="num">Apr 17</td><td class="r num">4</td></tr>
+      <tr><td>aja monet</td><td>the color of rain</td><td class="num">May 22</td><td class="r num">4</td></tr>
+      <tr><td>Vince Staples</td><td>Cry Baby</td><td class="num">Jun 5</td><td class="r num">4</td></tr>
+      <tr><td>Alewya</td><td>ZERO</td><td class="num">Jun 26</td><td class="r num">4</td></tr>
+      <tr><td>Momoko Gill</td><td>Momoko</td><td class="num">Feb 13</td><td class="r num">3</td></tr>
+      <tr><td>IZCO</td><td>POWERSCROFT</td><td class="num">May 1</td><td class="r num">3</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note" style="margin-top:18px">Ranked by how many different tracks from the release aired. Only releases whose 2026 date has been confirmed are listed: 24 so far, covering 76 tracks.</p>
+</section>
+
+<style>
+.labels{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:26px}
+.lab{background:var(--ink);padding:20px 18px;display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:baseline}
+.lab .k{font:900 54px/.85 var(--display);color:var(--signal);grid-row:span 2}
+.lab:nth-child(n+3) .k{color:var(--glow)}
+.lab h3{margin:0;font:800 26px/1 var(--display);text-transform:uppercase;letter-spacing:.02em}
+.lab p{margin:0;color:var(--muted);font-size:14px}
+.also{margin-top:18px;color:var(--muted);font-size:14px;max-width:70ch}
+.also b{color:var(--paper);font-weight:500}
+@media (max-width:640px){.labels{grid-template-columns:1fr}}
+</style>
+<section class="wrap">
+  <div class="eyebrow">Labels of the year</div>
+  <h2>Brainfeeder and Ninja Tune out front</h2>
+  <div class="labels">
+    <div class="lab"><div class="k">8</div><h3>Brainfeeder</h3><p>Thundercat, Flying Lotus</p></div>
+    <div class="lab"><div class="k">7</div><h3>Ninja Tune</h3><p>corto.alto, Bonobo</p></div>
+    <div class="lab"><div class="k">5</div><h3>Brownswood</h3><p>IZCO, Bel Cobain</p></div>
+    <div class="lab"><div class="k">5</div><h3>Linear Labs</h3><p>Adrian Younge, ALA.NI</p></div>
+  </div>
+  <p class="also">Four tracks each: <b>Jazz Is Dead</b> (Antonio Carlos &amp; Jocafi), <b>Forever Living Originals</b> (Sault, Cleo Sol), <b>Tru Thoughts</b> (Moonchild), <b>Good Boy</b> (James Blake), <b>drink sum wtr</b> (aja monet), <b>Because London</b> (Alewya), <b>Loma Vista</b> (Vince Staples). Three each: <b>Strut</b>, <b>Merge</b>, <b>Hopestreet</b>, <b>Shabaka Records</b>, <b>Control Freaq / Young</b>, <b>Human Re Sources</b>.</p>
+  <p class="note" style="margin-top:14px">The big number is tracks aired from confirmed 2026 releases on that label. Adrian Younge runs Linear Labs and co-runs Jazz Is Dead; together they account for nine tracks.</p>
+</section>
+
+<style>
+.shows{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);margin-top:26px}
+.show{background:var(--ink);padding:24px 20px;display:grid;grid-template-columns:120px 1fr;gap:6px 24px}
+.show .d{font:500 13px/1.3 var(--mono);color:var(--glow);letter-spacing:.06em}
+.show .d small{display:block;color:var(--muted);margin-top:6px;letter-spacing:0}
+.show h3{margin:0 0 8px;font:800 30px/1 var(--display);text-transform:uppercase;letter-spacing:.02em;text-wrap:balance}
+.show p{margin:0 0 10px;max-width:68ch}
+.show .who{color:var(--muted);font-size:14px;margin:0}
+.show .who b{color:var(--paper);font-weight:500}
+.show.feat h3{color:var(--signal)}
+@media (max-width:640px){.show{grid-template-columns:1fr}}
+</style>
+<section class="wrap">
+  <div class="eyebrow">Off-format nights</div>
+  <h2>Five themed shows</h2>
+  <div class="shows">
+    <div class="show"><div class="d">FEB 6<small>28 tracks · 28 artists</small></div><div>
+      <h3>Global Love, the Valentine's Day special</h3>
+      <p>Love songs from four continents, opening with Khruangbin's "A La Sala" and closing with DJ Harrison's "Sweet Sticky Thing."</p>
+      <p class="who"><b>Artists:</b> Khruangbin, KOKOROKO, Leon Ware &amp; Minnie Riperton, Carmen McRae, Claudya, Seu Jorge, France Lise, Chico Hamilton, Pino Daniele, Marumo, Ströer, Cerrone, Juniper, Sango &amp; VHOOR, Peter King, Marvin Gaye, D'Angelo and The Vanguard, Jazzanova, Itadi, Cleo Sol, Jill Scott, Minnie Riperton, Michael Jackson, Mariya Takeuchi, Kelenkye Band, Michael McDonald, Z.Z. Hill, Bobby Hebb, DJ Harrison</p>
+    </div></div>
+    <div class="show"><div class="d">APR 10<small>28 tracks · 28 artists</small></div><div>
+      <h3>West Coast Jazz</h3>
+      <p>From the cool school to the current Los Angeles scene, opening with Irene Kral's "Going To California."</p>
+      <p class="who"><b>Artists:</b> Irene Kral, Charles Mingus, Buddy Collette, Teddy Edwards, Dexter Gordon, Hampton Hawes Trio, Chet Baker, Gerry Mulligan Quartet, Art Pepper, Cal Tjader, Mongo Santamaria, Willie Bobo, Clare Fischer, Stan Getz &amp; Luiz Bonfa, Dave Brubeck, Shelly Manne, Alice Coltrane, Pharoah Sanders, Herbie Hancock, Poncho Sánchez, Los Lobos, Ozomatli, Kamasi Washington, Thundercat, Terrace Martin, Flying Lotus, DOMi &amp; JD Beck, Chico Hamilton</p>
+    </div></div>
+    <div class="show"><div class="d">APR 24<small>27 tracks · 20 artists</small></div><div>
+      <h3>Chicago Jazz</h3>
+      <p>Sun Ra's "Plutonian Nights" to Makaya McCraven's "Black Lion," with the AACM generation in between.</p>
+      <p class="who"><b>Artists:</b> Sun Ra, Muhal Richard Abrams, The Art Ensemble of Chicago, Henry Threadgill, Charles Stepney, Angel Bat Dawid, Jeff Parker, Tortoise, Makaya McCraven, Ben LaMar Gay, Matana Roberts, Lester Bowie &amp; Phillip Wilson, Damon Locks Black Monument Ensemble, Chicago Underground Duo, Rob Mazurek Exploding Star Orchestra, Resavoir, Dos Santos, Daniel Villarreal, Junius Paul, Jaimie Branch</p>
+    </div></div>
+    <div class="show"><div class="d">NOV 20<small>27 tracks · 27 artists</small></div><div>
+      <h3>Annual Holiday Jazz Special</h3>
+      <p>The yearly jazz set, opening with the Vince Guaraldi Trio's "Skating" and moving from hard bop and Latin jazz to today's bands.</p>
+      <p class="who"><b>Artists:</b> Vince Guaraldi Trio, Miles Davis, Ornette Coleman, McCoy Tyner, Clark Terry, Duke Ellington &amp; John Coltrane, Charles Mingus, Yusef Lateef, Horace Silver, Buddy Collette, Cal Tjader, Willie Bobo, Johnny Pacheco, The Howard Roberts Quartet, Hypnotic Brass Ensemble, Soil &amp; Pimp Sessions, Mark de Clive-Lowe &amp; the Rotterdam Jazz Orchestra, Jazztronik, Gregory Porter, Beastie Boys, Bixiga 70, Nubya Garcia, Marcos Valle with Ali Shaheed Muhammad &amp; Adrian Younge, Quantic Soul Orchestra, The Jazzistics, Matthew Herbert, Lightning Orchestra</p>
+    </div></div>
+    <div class="show feat"><div class="d">DEC 4<small>32 tracks · 32 artists</small></div><div>
+      <h3>Stones Throw Records 30th anniversary</h3>
+      <p>Two hours from one label. Hour one covered its soul, jazz and funk side, from Yesterday's New Quintet to Jamael Dean. Hour two went to the beats, from Peanut Butter Wolf and Charizma's "Move" to James Pants.</p>
+      <p class="who"><b>Hour one:</b> Yesterday's New Quintet, John Carroll Kirby, Kiefer, The Stepkids, Sudan Archives, Peyton, Silas Short, Stimulator Jones, Angela Munoz, Eddie Chacon, Jerry Paper, Steve Arrington, Dudley Perkins, Jamael Dean</p>
+      <p class="who" style="margin-top:8px"><b>Hour two:</b> Peanut Butter Wolf, J Dilla, DJ Harrison, Jaylib, Madvillain, Quakers, Homeboy Sandman, Quasimoto, NxWorries, Knxwledge, Jonti, Mndsgn, The Steoples, Karriem Riggins, DâM-FunK, J.Rocc, Mocky, James Pants</p>
+    </div></div>
+  </div>
+</section>
+
+<style>
+footer{padding:40px 0 64px;border-top:1px solid var(--line)}
+footer p{color:var(--muted);font-size:13px;max-width:72ch;margin:0 0 10px}
+</style>
+<footer class="wrap">
+  <div class="eyebrow" style="margin-bottom:14px">How this was counted</div>
+  <p>Every number comes from the Rhythm Lab Radio playlist documents for 2026, 39 shows from January 9 to December 4.</p>
+  <p>A track is "new to the show" if it does not appear in any earlier playlist back to 2005. Release dates and labels were checked by web search on December 14, 2026 for 24 releases. Another 393 first-time tracks have not had their release dates checked, so the release and label rankings will shift as more are confirmed.</p>
+</footer>
+
+</body>
+</html>

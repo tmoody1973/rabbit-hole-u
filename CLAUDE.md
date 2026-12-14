@@ -6,7 +6,9 @@ Netlify Unwrapped hackathon, Week 2 (work tools or year in review). Submissions 
 
 ## Source of truth
 
-- Design and PRD: `docs/superpowers/specs/2026-12-12-rabbit-hole-u-design.md`. Requirement IDs (C, B, R, S, M, X, K, E, I, Q) are defined there.
+- Design and PRD: `docs/superpowers/specs/2026-12-12-rabbit-hole-u-design.md`. Requirement IDs (C, B, R, S, M, X, K, E, I, Q, N) are defined there.
+- UX addendum: `docs/ux-pass.md` (U1–U10, approved). Boards 16–20 in `docs/mockups/screens/UX*.png`.
+- Art target for the 3D campus: `docs/mockups/campus-target.png` (layout, style, lighting mood; the browser version trades some lighting detail for speed).
 - Screens: `docs/mockups/` (PNG per screen, plus the mockup source).
 - Merch designs and products: `docs/merch-designs.md`. The seal: `assets/concepts/seal.png`.
 - 3D asset prompts: `docs/meshy-prompts.md`. Approved concept images: `assets/concepts/`.

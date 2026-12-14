@@ -6,7 +6,7 @@ Dec 12, 2026 · @Tarik Moody
 
 Rabbit Hole U is a year in review built as a small 3D university campus: everything Tarik shipped, read, watched and listened to in 2026 lives in six buildings, and a campus radio station answers questions about the year by voice. It is the Week 2 entry for Netlify Unwrapped (theme: work tools or year in review).
 
-The year-in-review document is a transcript: courses taken, projects shipped, and the degree accidentally earned. Courses are not hand-written. They come from vector search over the year's material stored in Netlify Database, and every page a visitor sees is composed through Netlify AI Gateway.
+The year-in-review document is a transcript: courses taken, projects shipped, and the degree accidentally earned. Courses are not hand-written. They come from full-text search over the year's material stored in Netlify Database, with the model reranking and tagging what it finds (the gateway serves no embedding models: pre-build test 3, 2026-12-14), and every page a visitor sees is composed through Netlify AI Gateway.
 
 | Rule from the [Unwrapped page](https://www.netlify.com/unwrapped/) | What it means here |
 | --- | --- |
@@ -35,7 +35,7 @@ Prizes for the week are $1,000, $750 and $500 plus credits; the overall top thre
 **Non-goals**
 
 - Accounts, sign-up or saved profiles for visitors.
-- Live connection of visitors' YouTube, Spotify, Apple Music or Product Hunt accounts. Those sources load only for the owner campus.
+- Live connection of visitors' YouTube, Spotify or Apple Music accounts. Those sources load only for the owner campus.
 - A general-purpose assistant. The station answers questions about the year and nothing else.
 - Editing or managing the underlying data from inside the app.
 
@@ -68,7 +68,7 @@ The campus was chosen because it gives each part of the theme its own place and 
 
 ## The experience
 
-The campus is a simplified red-brick university around a central yard, with six hero buildings and a radio tower, shown as a tabletop model. You can orbit it, walk it with the mascot, or drop into first person; clicking or walking up to a building flies the camera in and opens a panel with what is inside.
+The campus is a simplified red-brick university around a central yard, with six hero buildings and a radio tower, shown as a full-bleed world that runs to a hazy horizon, ringed by dense rounded trees, with a tilt-shift blur in Orbit view so it still reads as a miniature (decision 001, 2026-12-14). You can orbit it, walk it with the mascot, or drop into first person; clicking or walking up to a building flies the camera in and opens a panel with what is inside.
 
 ### Campus layout: inspired by Howard University
 
@@ -106,7 +106,7 @@ Walking uses simple box collision against buildings and keeps the player on the 
 | Building | Holds | Inside |
 | --- | --- | --- |
 | Workshop | GitHub repos shipped in 2026 | A bench per project: what it is, when it shipped, and its reading list (the stars, videos and episodes that came before it) |
-| Library | GitHub stars; Product Hunt upvotes in a second wing | Shelves by topic. Stars are code worth keeping, upvotes are products noticed. |
+| Library | GitHub stars; Audible audiobooks in a second wing | Shelves by topic. Stars are code worth keeping, audiobooks are what Tarik actually read. (Product Hunt upvotes dropped 2026-12-14: pre-build test 9, no API token obtainable.) |
 | Lecture hall | YouTube playlists with transcripts | A lecture per video, searchable by what was said, with links to the exact minute |
 | Trophy case (in the quad) | Devpost entries and own launches | Every hackathon entry, with wins lit |
 | Radio station | Podcasts, music, and the voice | The request line, the countdown, own shows, saved episodes, the year's music |
@@ -207,7 +207,9 @@ Eight sources feed the owner campus; two of them (GitHub repos and stars) are pu
 | YouTube playlists | YouTube Data API v3 with an API key | Video title, channel, description, date added | Local script | Public or unlisted playlists only; Watch Later and history are not exposed |
 | YouTube transcripts | An unofficial transcript library | Full transcript in timestamped passages | Local script only | YouTube blocks most cloud IP addresses ([library notice](https://pypi.org/project/youtube_transcript_api)); some videos have no transcript and fall back to title and description |
 | Devpost entries | One scrape of the public portfolio page and each project page | Project name, hackathon, write-up, built-with tags, win or not, date | Local script | No official API; win status and dates are checked by hand against about 30 entries |
-| Product Hunt upvotes | GraphQL API with a personal token | Product, tagline, topics, launch date | Local script | Own votes only; the vote date may not be returned, in which case launch date stands in. Docs limit the API to non-commercial use. |
+| Audible library (added 2026-12-14) | audible-cli 0.3.2 (unofficial; Tarik logs in once on his own Mac, credentials stay in ~/.audible) | Title, authors, narrators, runtime, category ladders, date added, Plus Catalog flag, cover image, Audible link | Local script | Owner only, never run for visitors or on Netlify. Raw export stays in `ingest/out/` (gitignored); only the listed fields are stored. Gray area under Audible's terms even for personal use |
+| Apple purchases, work account (added 2026-12-14) | Apple's purchase history page (reportaproblem.apple.com), read once in Tarik's signed-in browser | Song, artist, purchase date | Local, one-time | No API; 939 songs in 2026. Prices, order numbers and the account stay out of the database. Subscriptions excluded |
+| Rhythm Lab Radio airplay (added 2026-12-14) | Full 2026 show playlists supplied by Tarik (`rhythm_lab_2026_playlists.json` / `.csv`, plus `stats.json`) | Show id, date, title, theme, themed-special flag, hour, position, artist, title, featuring, track id, new-to-show flag, first-ever play, all-time plays, release status, release, label, release date | Local script | 39 shows, 1,101 plays, 1,034 distinct track ids (Wrapped page says 1,038; `stats.json` predates the Dec 4 show: 38 / 1,069). Per-show `drive_url` Google Docs are private (401 signed out) and are never shown. |
 | Spotify saved episodes and shows | Web API with a one-time login | Episode title, show, description, date saved | Local script | Development mode needs Premium and allows five users; no podcast listening history |
 | Own podcast feeds | Public RSS | Episode title, description, date, link | Local script | Text is show notes unless transcripts are supplied |
 | Apple Music Replay | Apple Music API with a developer token and one user sign-in | Top songs, albums, artists; catalog IDs and preview links | Local script | Returns the latest eligible Replay year |
@@ -240,7 +242,7 @@ create table items (
   id          text primary key,        -- source + source id
   campus_id   text not null,           -- 'owner' or a visitor id
   source      text not null,           -- github_repo, github_star, youtube, devpost,
-                                       -- producthunt, spotify_episode, own_podcast, apple_music
+                                       -- spotify_episode, own_podcast, apple_music
   building    text not null,           -- workshop, library, lecture_hall, trophy_case, station
   title       text not null,
   summary     text,
@@ -256,7 +258,7 @@ create table passages (
   campus_id text not null,
   position  int not null,              -- order, or seconds into a video
   body      text not null,
-  embedding vector(1536),              -- see fallbacks below
+  topics    text[],                     -- model-assigned topic tags (no embeddings: test 3)
   tsv       tsvector generated always as (to_tsvector('english', body)) stored
 );
 
@@ -278,20 +280,20 @@ create table pages (
 );
 ```
 
-Indexes: an HNSW index on `passages.embedding` with cosine distance, a GIN index on `passages.tsv`, and ordinary indexes on `campus_id` and `happened_at`.
+Indexes: a GIN index on `passages.tsv` for full-text search, a GIN index on `passages.topics`, and ordinary indexes on `campus_id` and `happened_at`.
 
 ### How a question is answered
 
-1. The question is embedded.
-2. Hybrid search over `passages` for that campus: top 40 by vector distance and top 40 by full-text rank, merged by reciprocal rank, with date and source filters when the question names them ("in March", "videos about").
+1. A fast model classifies the question: sources, dates and topic tags.
+2. Full-text search over `passages` for that campus (`websearch_to_tsquery`), top 40 by rank, widened by matching topic tags, with date and source filters when the question names them ("in March", "videos about"). The model then reranks the 40 and keeps the best 12. (Fallback chosen after pre-build test 3 failed.)
 3. The top 12 passages, with their parent items, go to the model.
 4. The model returns a page in OpenUI's language plus the list of item IDs it cited. Uncited claims are rejected by a check that every card on the page maps to a retrieved item.
 5. The page is stored in `pages` and returned.
 
 ### Courses and reading lists (computed once per campus)
 
-- **Courses:** item-level embeddings (the mean of an item's passages) are clustered with k-means, k chosen between 6 and 12 by silhouette score. The model names each cluster and assigns a course code. Clusters smaller than four items merge into an "Independent study" course.
-- **Reading lists:** for each shipped project, the 8 nearest items from other sources dated up to 120 days before it shipped, above a similarity floor.
+- **Courses:** the model tags every item with topics in batches through the gateway, then groups the tags into 6 to 12 courses, names each one and assigns a course code. (Embeddings are not available through the gateway: pre-build test 3.) Clusters smaller than four items merge into an "Independent study" course.
+- **Reading lists:** for each shipped project, items from other sources dated up to 120 days before it shipped that share its topic tags or match its description in full-text search; the model ranks them and keeps up to 8.
 - **Credits:** one credit per four items, capped at five per course, so the transcript reads like a real one.
 
 ### Two things to confirm, with fallbacks
@@ -320,8 +322,11 @@ Every piece of generated text and every generated page goes through Netlify AI G
 | Compose a requested page from retrieved passages | Every question | `claude-sonnet-5-5` |
 | Write the countdown script and monthly program log | Once per campus | `claude-sonnet-5-5` |
 | Classify a question (which sources, which dates) before search | Every question | `gemini-3.8-flash` |
-| Embeddings, if the gateway serves them | Ingest and every question | OpenAI small embedding model |
+| Tag every item with topics (replaces embeddings, which the gateway does not serve) | Ingest | `gemini-3.8-flash` |
+| Rerank the top 40 search results to the best 12 | Every question | `gemini-3.8-flash` |
 | Diploma seal and course crest images | Once per campus | `gpt-image-2` |
+| Thesis Committee: four examiner reports and votes, then the chair's degree (N6) | Once per campus | `claude-sonnet-5-5` (chair), a GPT model, a Gemini model, an OpenRouter-served model |
+| Second examiner: check each page's facts against their items (N7) | Every generated page | A cheap model from a different provider than the page's author, e.g. `gemini-3.8-flash` |
 
 ### Gateway limits to design around
 
@@ -579,7 +584,7 @@ Change one thing at a time when a prompt needs editing, and apply the same edit 
 ```
 Browser (Vite + React + React Three Fiber, HeroUI panels, OpenUI renderer)
   |-- fetch --> Netlify Functions: ask, enroll, page, campus, voice-token, music-token
-  |               |-- model calls --> Netlify AI Gateway (chat, embeddings, page composition)
+  |               |-- model calls --> Netlify AI Gateway (chat, tagging, reranking, page composition, Thesis Committee)
   |               |-- SQL ---------> Netlify Database (items, passages, courses, reading_lists, pages)
   |               |-- enroll ------> GitHub REST API
   |-- WebRTC audio --> OpenAI Realtime (after voice-token returns a short-lived secret)
@@ -587,7 +592,7 @@ Browser (Vite + React + React Three Fiber, HeroUI panels, OpenUI renderer)
   |-- embeds -------> YouTube player, Spotify episode embed, podcast RSS audio
 
 Local ingest scripts (Python, run on Tarik's machine)
-  YouTube playlists + transcripts, GitHub stars, Devpost, Product Hunt, Spotify, Apple Music, RSS
+  YouTube playlists + transcripts, GitHub stars, Devpost, Spotify, Apple Music, RSS
   |-- write --> Netlify Database
 ```
 
@@ -654,11 +659,12 @@ Each requirement has a check that either passes or fails. All of them are in sco
 | ID | Requirement | Passes when |
 | --- | --- | --- |
 | B1 | Workshop lists every shipped 2026 repo with date and reading list | Each project shows up to 8 earlier items with links |
-| B2 | Library shows stars by topic shelf and Product Hunt upvotes in a second wing | Shelves match course topics; every card links out |
+| B2 | Library shows 2026 GitHub stars by topic shelf; the largest topic (AI, about 56% of stars in Tarik's earlier github-stars index) is split into specific sub-shelves (for example voice agents, MCP servers, browser automation) so no single shelf holds more than a quarter of the stars (Product Hunt dropped: test 9) | Shelves match course topics; no shelf exceeds 25% of the Library's stars; every card links out |
 | B3 | Lecture hall lists videos by course and supports search by what was said | A search for a phrase returns the video and a link to the minute |
 | B4 | Trophy case shows every Devpost entry with wins lit | Count and wins match the Devpost portfolio |
 | B5 | Registrar shows the course catalog and issues the transcript | Transcript opens as its own page with a shareable link |
 | B6 | Station shows all six rooms described above | Each room opens and shows content or an "off the air" label |
+| B7 | The Library's second wing holds 2026 audiobooks from Audible: cover, title, author, narrator, length, genre, date added, Plus Catalog borrows labeled "borrowed" if the export flags them; the wing header shows hours listened in 2026 from Audible's listening stats (23.5 h at test time), with a month-by-month bar that the Time lens reuses; books feed courses, reading lists (U5 trails), the Time lens and the Thesis Committee like any other item | Book count matches the export, hours match the listening stats; every card links to the book's Audible page |
 
 ### Retrieval and generated pages
 
@@ -679,10 +685,13 @@ Each requirement has a check that either passes or fails. All of them are in sco
 | S1 | The request box works without a microphone | Full flow completed with mic permission denied |
 | S2 | ON AIR starts a voice session that answers through the `ask` function | Spoken question produces the same page as the typed one |
 | S3 | The tower lights and the camera flies to the source building on each answer | Visible on three different questions |
-| S4 | The countdown plays ten entries with a spoken line each and a music preview between them | Plays end to end; can be paused and skipped |
+| S4 | The countdown plays ten entries with a spoken line each and a 30-second Apple Music preview between them. The ten are Tarik's top tracks of 2026, scored from times aired on Rhythm Lab plus whether he bought the track in 2026 (plays alone are too flat: the most-aired track aired 3 times); the score per entry is shown on its card | Plays end to end; can be paused and skipped; each entry's score traces to airplay and purchase rows |
 | S5 | Voice sessions end at three minutes and a daily ceiling disables voice | Button shows a plain message once the ceiling is hit |
 | S6 | The record wall plays 30-second previews with Apple Music attribution | Previews play for a visitor with no Apple account |
 | S7 | Without an OpenAI key, voice falls back to browser speech | With the key removed, ON AIR still answers in supported browsers |
+| S8 | The station holds the Rhythm Lab crate: every track aired on Rhythm Lab Radio in 2026 (from the full show playlists if supplied: 39 shows, 1,101 plays, 1,038 distinct tracks; otherwise the 637-track new-release CSV), grouped by month first aired, each with a 30-second Apple Music preview matched by artist and title; confirmed 2026 releases are tagged "New in 2026", catalog and special-show picks "From the crate"; unmatched tracks show a search link instead of a player | Track count equals the imported CSV; at least 90% of tracks have a working preview; every card shows artist, title and first-aired date |
+| S9 | "Bought → on air" trails: for each aired track Tarik also bought on Apple in 2026 (matched by artist and title), the station shows the purchase date, the first-aired date and the days between; these pairs also appear as U5 trails from the record store purchase to the station | Every pair shown traces to one purchase row and one airplay row; the overlap count matches a query on the database |
+| S10 | The station's year card is Rhythm Lab 2026 Wrapped, rebuilt from the database rather than copied: shows aired, songs played, distinct tracks, share new to the show, most-played artists, debut artists, releases and labels of the year, new music by month, and the five themed specials (each special also becomes a course in the catalog, e.g. West Coast Jazz, Chicago Jazz). Wording and section order follow Tarik's reference `docs/reference/rhythm-lab-2026-wrapped.html` | Every number on the card is computed by a query on imported airplay rows and matches the reference page, or the difference is explained on the card |
 
 ### Media playback and mobile
 
@@ -752,7 +761,22 @@ Each requirement has a check that either passes or fails. All of them are in sco
 | Q1 | No console errors on the deployed site | Checked in Chrome, Safari and Firefox |
 | Q2 | Loading and error states exist for every network call | Each function forced to fail shows a message, not a blank panel |
 | Q3 | An About panel credits data sources, Meshy, Apple Music, OpenUI and Netlify primitives | Visible from the main screen |
-| Q4 | The share image for a transcript link shows the degree title | Link preview renders in a messaging app |
+| Q4 | The share image for a transcript link shows the degree title, drawn per campus by a Netlify Edge Function (added 2026-12-14) | Link preview renders in a messaging app for the owner campus and one visitor campus, each with its own title and card |
+| Q5 | Every generated prose surface passes a writing-quality gate before it is stored: WRHU PA lines, countdown script, Thesis Committee reports and degree citation, transcript text, course blurbs. The gate is sloplint (MIT, vendored with its LICENSE file and credited in the About panel): score 25 or lower and no em or en dashes; a failing text gets one rewrite with the flagged problems, then falls back to a plain template built from the same counts | A seeded AI-sounding PA line is caught and rewritten; every stored prose row has a score of 25 or lower |
+
+### Netlify primitives on show (added 2026-12-14)
+
+Judges score use of AI Gateway and Netlify Database, so the app makes both visible instead of leaving them behind the scenes. Decision record: `docs/decisions/002-netlify-primitives-on-show.md`.
+
+| ID | Requirement | Passes when |
+| --- | --- | --- |
+| N1 | Every generated page and typed or spoken answer shows a gateway receipt: model, provider, tokens in and out, time taken and cost, styled as a station log slip ("via Netlify AI Gateway · claude-sonnet-5-5 · 1,240 tokens · 2.5 s · $0.004") | Ten test questions each show a receipt whose token counts match the provider's usage fields; prices come from the gateway's providers endpoint, cached, never hard-coded |
+| N2 | The transcript carries a colophon: total cost to build this campus, number of providers, number of gateway calls, "no API keys in this codebase" | The colophon total equals the sum of that campus's stored receipts |
+| N3 | The year is a migration history: owner ingest writes its data as DML migration files that Netlify applies on deploy; the About panel shows how many migrations built the campus and the Registrar shows the year growing migration by migration | The count shown equals the number of applied migrations; no owner data is written to production any other way |
+| N4 | The radio station has a request line: every question is stored, the station shows "Top requests this week" and "Last 5 on air" live from Netlify Database, and a repeated question is served from its stored page, tagged "from the stacks" | A repeated question returns in under 1 second with the tag and no gateway call; the two lists update within one request |
+| N5 | Voice lookups run through the gateway and the database: the voice model runs on OpenAI Realtime with Tarik's key (the gateway serves no realtime or speech models, checked 2026-12-14), and every tool call it makes is a Netlify Function using the gateway and database, with its own receipt. The About panel states this split plainly | A spoken question shows at least one receipt; the About panel text names the split |
+| N6 | A Thesis Committee grants each campus's degree: three or four professors from different providers, all through AI Gateway (chair: Claude, writes the citation and degree title; Professor of Craft: GPT, judges what was shipped; Professor of Curiosity: Gemini, judges what was read, watched and heard; outside examiner: an OpenRouter-served model such as DeepSeek, the skeptic). Each writes a two-line examiner's report and votes cum laude, magna or summa; the chair tallies and writes the degree. The transcript shows each seat's report, vote and receipt as four examiner cards. In 3D, the committee sits in the Registrar when a degree is granted: the existing student model reused four times, tinted into four gown colors in code with a mortarboard prop, plus one extra Meshy clip (a nod or clap) on the vote, about 3 credits, not new models. Runs once per campus, owner and visitor | Owner campus and one visitor campus each show four (at least three, if the OpenRouter route fails) distinct providers, a vote per seat and a tally that matches the votes |
+| N7 | A second examiner checks every generated page before it is shown: a cheap model from a different provider than the page's author confirms each cited fact matches its item's text; a page with a mismatch is regenerated once, then shown without the failing block. The receipt says "checked by a second examiner" and names its model | A seeded page with one deliberately wrong fact is caught and that block is removed; ten normal questions pass with the check on the receipt |
 
 ## Claude Code setup
 
@@ -863,8 +887,6 @@ These skills target plain Three.js and the repo does not mention React Three Fib
 | `APPLE_MUSIC_KEY_ID`, `APPLE_TEAM_ID`, `APPLE_MUSIC_PRIVATE_KEY` | Netlify env | Signing the MusicKit developer token |
 | `YOUTUBE_API_KEY` | Local only | Playlist listing |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Local only | Saved episodes |
-| `PRODUCTHUNT_TOKEN` | Local only | Upvotes |
-| `MESHY_API_KEY` | Local only | Asset generation |
 
 Netlify never overrides a key you set yourself, so setting `OPENAI_API_KEY` by hand would route OpenAI calls around the gateway. The voice key uses a different name for that reason.
 
@@ -887,6 +909,7 @@ Eleven short tests settle every open technical question. Each has a named fallba
 | 7 | Fetch one YouTube transcript locally and one Apple Music Replay summary | Ingest paths work | Missing transcript: title and description. Missing Replay: a hand-picked playlist by catalog ID |
 | 8 | Generate one building with Meshy from a concept image, compress it, load it in a bare scene | Asset pipeline works and the style holds | Build that asset with paprika3d's procedural skills |
 | 9 | Query Product Hunt for own voted posts with a personal token | Upvotes load, with or without a vote date | Library ships with stars only |
+| 12 | Export Tarik's 2026 Audible library locally with audible-cli (`audible quickstart` login run by Tarik, then `audible library export --format json --start-date 2026-01-01`) | Export returns 2026 titles with dates, runtime and authors | Amazon's official data export; if it has not arrived by the build's import step, a hand-entered list of 2026 books |
 
 Two tests cover media playback:
 
@@ -940,7 +963,7 @@ Step 5 is the one to protect: if `ask` returns a correct, cited page from the co
 | Visitor enrollment | Yes: fetched, embedded and generated live |  |
 | Owner courses, reading lists, transcript |  | Generated once from real data and stored |
 | Countdown script and program log |  | Generated once and stored; spoken live |
-| Owner data from YouTube, Devpost, Product Hunt, Spotify, Apple Music |  | Imported once by local scripts |
+| Owner data from YouTube, Devpost, Spotify, Apple Music |  | Imported once by local scripts |
 | 3D models |  | Generated once with Meshy and committed |
 | Voice | Yes |  |
 
@@ -973,7 +996,7 @@ The form asks for name and email, app name, a one-line description, the live Net
 | One-line description | Your year as a 3D campus: everything you shipped, read, watched and heard, with a radio station that answers questions about it and a transcript of what you learned. |
 | Theme | Year in review |
 | Primitive used | Netlify AI Gateway and Netlify Database |
-| How it uses them | Netlify Database stores the whole year as searchable passages with embeddings and every generated page. AI Gateway turns that data into a course catalog, reading lists, a transcript, a spoken countdown, and a new page for any question asked. |
+| How it uses them | Netlify Database stores the whole year as full-text-searchable passages, shipped as a visible migration history, plus every generated page and a live request line. AI Gateway routes four providers with no API keys: it tags and reranks the year, writes the course catalog, reading lists and countdown, convenes a cross-provider Thesis Committee that grants the degree, and builds a new page for any question, each with an on-screen receipt. |
 
 ## Sources
 
@@ -992,4 +1015,4 @@ Pages opened on Dec 11 and 12, 2026.
 - [youtube-transcript-api](https://pypi.org/project/youtube_transcript_api): cloud IP blocking notice
 - [Product Hunt API docs](https://www.producthunt.com/v2/docs)
 
-Not opened directly and worth confirming before relying on them: Meshy's plan prices and licence terms (taken from third-party reviews), the Product Hunt own-votes access table (from a third-party SDK's documentation), and the Apple Music Replay endpoint's exact path.
+Not opened directly and worth confirming before relying on them: Meshy's plan prices and licence terms (taken from third-party reviews), and the Apple Music Replay endpoint's exact path.

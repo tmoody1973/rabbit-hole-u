@@ -1,0 +1,110 @@
+{
+  "root": "Page",
+  "components": {
+    "Page": {
+      "signature": "Page(title: string, children: (Stat | FactCard)[])",
+      "description": "Top-level page: a title and a list of Stat and FactCard blocks."
+    },
+    "Stat": {
+      "signature": "Stat(itemId: string, value: string, label: string)",
+      "description": "A single number with a label, e.g. value \"214\" label \"repos starred\". itemId must come from the retrieved items."
+    },
+    "FactCard": {
+      "signature": "FactCard(itemId: string, title: string, body: string)",
+      "description": "One fact from the year. itemId must be copied exactly from the retrieved items; never invent one."
+    }
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "Page": {
+        "$ref": "#/$defs/Page"
+      },
+      "Stat": {
+        "$ref": "#/$defs/Stat"
+      },
+      "FactCard": {
+        "$ref": "#/$defs/FactCard"
+      }
+    },
+    "required": [
+      "Page",
+      "Stat",
+      "FactCard"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "Page": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Stat"
+                },
+                {
+                  "$ref": "#/$defs/FactCard"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "title",
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Top-level page: a title and a list of Stat and FactCard blocks."
+      },
+      "Stat": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId",
+          "value",
+          "label"
+        ],
+        "additionalProperties": false,
+        "description": "A single number with a label, e.g. value \"214\" label \"repos starred\". itemId must come from the retrieved items."
+      },
+      "FactCard": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId",
+          "title",
+          "body"
+        ],
+        "additionalProperties": false,
+        "description": "One fact from the year. itemId must be copied exactly from the retrieved items; never invent one."
+      }
+    }
+  },
+  "id": "rhu-spike"
+}

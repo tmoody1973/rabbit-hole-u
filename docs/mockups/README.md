@@ -34,3 +34,8 @@ The mockup source: one `.dc.html` file per screen, `Campus.dc.html` (the shared 
 `Tabs.dc.html` points at an uploaded image that is not in this folder; the same image is `assets/concepts/tabs-mascot.png`.
 
 Text in square brackets, such as `[N]` or `[Course title]`, is a placeholder for real data.
+
+## Added 2026-12-14
+
+- `campus-target.png`: the art target for the 3D campus (layout, building style, warm afternoon light). Each building's Meshy concept image starts from a crop of it.
+- `screens/UX16-LivingCampus.png` to `screens/UX20-PhoneLivingCampus.png`: the UX pass boards (requirements U1–U10 in `docs/ux-pass.md`), exported from the "Rabbit Hole U mockups" canvas bundle.

@@ -10,3 +10,5 @@ __pycache__/
 .DS_Store
 .remember/
 .claude/settings.local.json
+ingest/out/
+.superpowers/

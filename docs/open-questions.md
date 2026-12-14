@@ -20,7 +20,7 @@ Claude Code: ask Tarik the unanswered items in one message before the pre-build 
 
 ## Unanswered
 
-- [ ] Which YouTube playlists go in, and are any private? Private ones must be switched to unlisted for the import.
+- [x] Which YouTube playlists go in: PLWUk6JG8Ix7E (AI/Coding Tutorials) and PLbR5w7sygwBY (recipes), both public (answered 2026-12-14).
 - [ ] GitHub account: `tmoody1973`? Devpost portfolio: `tarikmoody`?
 - [ ] Private GitHub repos: shown in the workshop by name, or counted without names?
 - [ ] Are transcripts or scripts available for Rhythm Lab Radio and This Bites episodes?

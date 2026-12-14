@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Rabbit Hole U · Apple Music sign-in</title>
+<style>body{font:16px/1.5 Inter,system-ui;background:#FBF7EF;color:#1F2A2E;max-width:640px;margin:40px auto;padding:0 20px}
+button{font:600 18px system-ui;background:#D9452B;color:#FBF7EF;border:0;border-radius:999px;padding:14px 28px;cursor:pointer}
+pre{background:#fff;border:1px solid #e6dfd0;border-radius:12px;padding:12px;white-space:pre-wrap;font-size:12px;max-height:50vh;overflow:auto}</style>
+<script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js" data-web-components async></script></head><body>
+<h1>Apple Music sign-in (one time)</h1><p>Click, sign in with your Apple ID, allow access. This page then reads your Replay summary and saves it on this Mac only.</p>
+<button id="go" disabled>Loading MusicKit…</button><p id="st"></p><pre id="out"></pre>
+<script>
+const st = (t) => (document.getElementById("st").textContent = t);
+const out = (o) => (document.getElementById("out").textContent = JSON.stringify(o, null, 2).slice(0, 4000));
+document.addEventListener("musickitloaded", async () => {
+  const { token } = await fetch("/token").then((r) => r.json());
+  await MusicKit.configure({ developerToken: token, app: { name: "Rabbit Hole U", build: "0.1" } });
+  const b = document.getElementById("go"); b.disabled = false; b.textContent = "Sign in to Apple Music";
+  b.onclick = async () => {
+    const music = MusicKit.getInstance();
+    try {
+      st("Signing in…"); await music.authorize();
+      st("Signed in. Reading Replay…");
+      const tries = {};
+      const get = async (name, path, q) => { try { tries[name] = (await music.api.music(path, q)).data; } catch (e) { tries[name] = { error: String(e?.message || e), status: e?.status }; } };
+      await get("replay-2026", "/v1/me/music-summaries", { "filter[year]": 2026, views: "top-artists,top-albums,top-songs" });
+      await get("heavy-rotation", "/v1/me/history/heavy-rotation", { limit: 10 });
+      await get("recent-tracks", "/v1/me/recent/played/tracks", { limit: 30 });
+      const songs = [];
+      for (let offset = 0; offset < 2000; offset += 100) {
+        try { const r = (await music.api.music("/v1/me/library/songs", { limit: 100, offset })).data; songs.push(...(r.data || [])); if (!r.next) break; }
+        catch (e) { tries["library-songs-error"] = String(e?.message || e); break; }
+        st(`Reading library… ${songs.length} songs`);
+      }
+      tries["library-songs"] = songs.map((x) => ({ id: x.id, name: x.attributes?.name, artist: x.attributes?.artistName, album: x.attributes?.albumName, genres: x.attributes?.genreNames, dateAdded: x.attributes?.dateAdded, catalogId: x.attributes?.playParams?.catalogId }));
+      out(tries);
+      await fetch("/save", { method: "POST", body: JSON.stringify(tries) });
+      st("Done. Saved. You can close this tab.");
+    } catch (e) { st("Sign-in failed: " + (e?.message || e)); }
+  };
+});
+</script></body></html>
