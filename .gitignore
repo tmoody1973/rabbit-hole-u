@@ -12,3 +12,5 @@ __pycache__/
 .claude/settings.local.json
 ingest/out/
 .superpowers/
+test-results/
+playwright-report/
