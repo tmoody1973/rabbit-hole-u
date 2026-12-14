@@ -28,7 +28,7 @@ describe.skipIf(!existsSync(join(NORM, "rhythm_lab.jsonl")))("owner migrations",
     const src = join(process.cwd(), "netlify/database/migrations");
     for (const d of readdirSync(src)) if (!d.includes("_owner-")) cpSync(join(src, d), join(dir, d), { recursive: true });
     first = build(dir);
-    db = await freshDb(dir);
+    db = await freshDb(dir, { includeOwner: true });
   }, 120_000);
 
   afterAll(async () => {
