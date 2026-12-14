@@ -80,8 +80,9 @@ const post = (body: unknown): RequestInit => ({
 const q = encodeURIComponent;
 
 export const getCampus = (id: string) => call<CampusPayload>(`/api/campus?id=${q(id)}`);
-export const ask = (campusId: string, question: string) =>
-  call<AskResponse>("/api/ask", post({ campusId, question }));
+/** `scope` narrows retrieval to one source (see ASK_SCOPES in netlify/functions/_lib/retrieve.ts); omitted = everything. */
+export const ask = (campusId: string, question: string, scope?: string) =>
+  call<AskResponse>("/api/ask", post(scope ? { campusId, question, scope } : { campusId, question }));
 export const getPage = (id: string) => call<PageResponse>(`/api/page?id=${q(id)}`);
 export const enroll = (username: string) => call<EnrollResponse>("/api/enroll", post({ username }));
 export const enrollStatus = (username: string) => call<EnrollStatus>(`/api/enroll?u=${q(username)}`);

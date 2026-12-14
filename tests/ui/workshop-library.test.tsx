@@ -145,9 +145,9 @@ describe("registry", () => {
   it("maps workshop and library, and unbuilt buildings get a placeholder in the shell", () => {
     expect(PANELS.workshop).toBe(WorkshopPanel);
     expect(PANELS.library).toBe(LibraryPanel);
-    act(() => select("station"));
+    act(() => select("registrar"));
     render(<BuildingPanel state={{ status: "data", data: campus }} />);
-    expect(screen.getByRole("dialog", { name: /Radio station/ })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /Registrar/ })).toBeTruthy();
     expect(screen.getByText(/coming/i)).toBeTruthy();
   });
 });

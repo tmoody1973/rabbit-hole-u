@@ -72,3 +72,7 @@ Accept check, 2026-12-14 (front and back views side by side with the library, `d
 
 Accept check, 2026-12-14: bookstore (7,581 tri), student (4,166), cap (1,603), tote (1,904), mortarboard (1,704) all one mesh and read correctly; props trimmed to ~1,500 at compression; bookstore bottom face z-fights at y=0 (fix at compression). Radio tower and the six small props are built in code (Tarik, 13:33). Meshy work for Task 15 is complete; 100 credits left.
 | 2026-12-14 | Lecture hall second image-to-3D (t3-preview, 8,000 tri, n1 texture), same approved concept; first try had melted portico and speckled trim | 01a27689-8297… | 20 | 80 |
+
+## M4 Spotify embedded player, signed out (Task 25, 2026-12-14)
+
+Tried in headless Chrome with no Spotify login (the paprika3d harness), against the real station data: pressing "Play on Spotify" on a saved episode loaded `https://open.spotify.com/embed/episode/<id>` in a 152 px iframe, and the station episode in the mini-player went to "Paused while something else plays". What the embed drew and what a signed-out visitor hears are NOT recorded: the iframe stayed blank in headless Chrome and there is no audio output in that harness. Spotify's embed normally plays a 30-second preview to signed-out listeners; that needs a check in a real browser, signed out, before M4 counts as verified.
