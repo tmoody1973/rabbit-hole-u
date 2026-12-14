@@ -10,6 +10,12 @@ import { ViewSwitcher } from "./panels/ViewSwitcher";
 import { TouchStick } from "./panels/TouchStick";
 import { ErrorBoundary, SceneUnavailable } from "./shared/ErrorBoundary";
 import { Button } from "@heroui/react";
+import { CampusHeader, StatusStrip } from "./panels/StatusStrip";
+import { TourCard } from "./panels/TourCard";
+import { BadgeLabels } from "./scene/Badges";
+import { GuidedTour } from "./scene/GuidedTour";
+import { statusCounts } from "./state/tour";
+import { useApp } from "./state/store";
 
 // The 3D campus fills the screen; the shell's panels float above it.
 export function App() {
@@ -23,6 +29,11 @@ export function App() {
           Object.entries(campus.data.buildings).map(([id, b]) => [id, b.count]),
         ) as Partial<Record<BuildingId, number>>)
       : undefined;
+  // Lens seam: task 20 sets `lens` in the store; until then it stays off and these are the plain counts.
+  const lens = useApp((s) => s.lens);
+  const view = useApp((s) => s.view);
+  const selected = useApp((s) => s.selected);
+  const stats = statusCounts(campus.status === "data" ? campus.data : undefined, lens);
   return (
     <>
       <KeyboardTargets />
@@ -39,16 +50,29 @@ export function App() {
           </Button>
         </div>
       )}
-      <HoverCard info={campus.status === "data" ? campus.data.buildings : undefined} />
-      <main className="pointer-events-none relative z-10 p-6">
-        <h1 className="font-heading text-3xl font-bold">Rabbit Hole U</h1>
-        <button ref={aboutLink} aria-haspopup="dialog" aria-expanded={aboutOpen} aria-controls={aboutOpen ? "rhu-about" : undefined} className="pointer-events-auto mt-2 underline" onClick={() => setAboutOpen(true)}>
+      <BadgeLabels counts={campus.status === "data" ? stats : undefined} />
+      <HoverCard info={campus.status === "data" ? campus.data.buildings : undefined} counts={stats} />
+      <CampusHeader counts={stats} courses={campus.status === "data" ? campus.data.courses : undefined}>
+        <button ref={aboutLink} aria-haspopup="dialog" aria-expanded={aboutOpen} aria-controls={aboutOpen ? "rhu-about" : undefined} className="rounded-full px-3 py-1.5 text-sm font-semibold underline hover:bg-ink/5" onClick={() => setAboutOpen(true)}>
           About
         </button>
-      </main>
+      </CampusHeader>
+      {view !== "first" && (
+        <div className="pointer-events-auto fixed top-24 left-6 z-10 hidden md:block">
+          <TourCard />
+        </div>
+      )}
+      {/* Phone: the strip and the tour sit in a sheet at the bottom; an open panel covers it. */}
+      {view !== "first" && !selected && (
+        <div className="pointer-events-auto fixed inset-x-0 bottom-0 z-10 grid gap-3 rounded-t-3xl border-2 border-b-0 border-ink bg-paper px-4 pt-3 pb-4 shadow-xl md:hidden">
+          <StatusStrip counts={stats} className="-mx-1 overflow-x-auto px-1 pb-1" />
+          <TourCard compact />
+        </div>
+      )}
+      <GuidedTour />
       <ViewSwitcher />
       <TouchStick />
-      {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} restoreFocus={() => aboutLink.current} />}
+      {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} migrationCount={campus.status === "data" ? campus.data.migrations?.count : undefined} restoreFocus={() => aboutLink.current} />}
       <ToastHost />
     </>
   );

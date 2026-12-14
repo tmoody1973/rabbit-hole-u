@@ -23,6 +23,8 @@ export interface AppState {
   towerUntil: number;
   outfit: Outfit;
   tourStep: number;
+  /** The 90 second guided tour is running (C4). */
+  touring: boolean;
   /** Camera request; `nonce` makes repeat flights to the same building distinct. */
   flight: { building: BuildingId; nonce: number } | null;
   toast: string | null;
@@ -41,6 +43,7 @@ const initial = (): AppState => ({
   towerUntil: 0,
   outfit: safeStorage.getJson<Outfit>(K.outfit, null),
   tourStep: safeStorage.getJson<number>(K.tour, 0),
+  touring: false,
   flight: null,
   toast: null,
 });
@@ -63,7 +66,11 @@ export function useApp<T>(selector: (s: AppState) => T): T {
   return useSyncExternalStore(subscribe, () => selector(state));
 }
 
-export const select = (b: BuildingId | null) => set({ selected: b });
+/** Opening a building counts as visiting it (U2, U4). */
+export const select = (b: BuildingId | null) => {
+  if (b) markVisited(b);
+  set({ selected: b });
+};
 export const setHovered = (hovered: BuildingId | null) => {
   if (state.hovered !== hovered) set({ hovered });
 };
@@ -88,6 +95,7 @@ export const setTourStep = (tourStep: number) => {
   safeStorage.setJson(K.tour, tourStep);
   set({ tourStep });
 };
+export const setTouring = (touring: boolean) => set({ touring });
 export const flyTo = (building: BuildingId) =>
   set({ flight: { building, nonce: (state.flight?.nonce ?? 0) + 1 } });
 export const showToast = (toast: string) => set({ toast });

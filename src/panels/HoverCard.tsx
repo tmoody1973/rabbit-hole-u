@@ -18,12 +18,13 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: 
  * U3: name, one stat line, the latest item and "Click to go inside". Placed beside the building by
  * `CardPlacer` (inside the Canvas) so it never covers it; hidden while a panel is open.
  */
-export function HoverCard({ info }: { info?: Info }) {
+export function HoverCard({ info, counts }: { info?: Info; counts?: Partial<Record<BuildingId, number>> }) {
   const hovered = useApp((s) => s.hovered);
   const selected = useApp((s) => s.selected);
   if (!hovered || selected) return null;
   const b = info?.[hovered];
   const latest = b?.latest;
+  const n = counts?.[hovered] ?? b?.count; // follows the lens, like the status strip
   return (
     <div
       id={HOVER_CARD_ID}
@@ -32,7 +33,7 @@ export function HoverCard({ info }: { info?: Info }) {
       className="pointer-events-none fixed top-0 left-0 z-10 w-60 rounded-2xl border-2 border-ink bg-paper px-4 py-3 shadow-lg"
     >
       <p className="font-heading text-lg font-bold">{BUILDINGS[hovered].label}</p>
-      <p className="text-sm text-slate">{b ? `${b.count} ${NOUN[hovered]}` : `… ${NOUN[hovered]}`}</p>
+      <p className="text-sm text-slate">{n !== undefined ? `${n} ${NOUN[hovered]}` : `… ${NOUN[hovered]}`}</p>
       <p className="mt-1 text-sm text-slate">
         Latest: {latest ? `${latest.title} (${fmt(latest.happenedAt)})` : "nothing yet"}
       </p>

@@ -10,6 +10,7 @@ import { flyTo, getState, select, setHovered, setOutfit, setView, useApp, type O
 import { CameraRig, cameraStatus } from "./CameraRig";
 import { CardPlacer, screenRect } from "./CardPlacer";
 import { Building, preloadBuildings } from "./Building";
+import { BadgeProjector } from "./Badges";
 import { Ground } from "./Ground";
 import { Lighting } from "./Lighting";
 import { Props } from "./Props";
@@ -120,6 +121,7 @@ export function Campus({ counts, unavailable = false }: CampusProps) {
           <Students />
         </Suspense>
       </ErrorBoundary>
+      <BadgeProjector steps={steps} />
       <CameraRig />
       <WalkControls steps={steps} />
       <FirstPerson />

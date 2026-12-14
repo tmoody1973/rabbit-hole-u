@@ -1,0 +1,190 @@
+{
+ "buildings": {
+  "workshop": {
+   "count": 14,
+   "items": [],
+   "latest": {
+    "title": "Rabbit Hole U",
+    "happenedAt": "2026-12-09T12:00:00Z"
+   },
+   "firstMonth": 0,
+   "byMonth": [
+    1,
+    2,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "library": {
+   "count": 212,
+   "items": [],
+   "latest": {
+    "title": "acme/vector-notes",
+    "happenedAt": "2026-12-05T12:00:00Z"
+   },
+   "firstMonth": 0,
+   "byMonth": [
+    18,
+    35,
+    53,
+    71,
+    88,
+    106,
+    124,
+    141,
+    159,
+    177,
+    194,
+    212
+   ]
+  },
+  "lecture_hall": {
+   "count": 38,
+   "items": [],
+   "latest": {
+    "title": "Voice agents, end to end",
+    "happenedAt": "2026-11-20T12:00:00Z"
+   },
+   "firstMonth": 0,
+   "byMonth": [
+    3,
+    6,
+    10,
+    13,
+    16,
+    19,
+    22,
+    25,
+    29,
+    32,
+    35,
+    38
+   ]
+  },
+  "trophy_case": {
+   "count": 6,
+   "items": [],
+   "latest": {
+    "title": "Netlify Unwrapped",
+    "happenedAt": "2026-12-01T12:00:00Z"
+   },
+   "firstMonth": 0,
+   "byMonth": [
+    1,
+    1,
+    2,
+    2,
+    3,
+    3,
+    4,
+    4,
+    5,
+    5,
+    6,
+    6
+   ]
+  },
+  "station": {
+   "count": 57,
+   "items": [],
+   "latest": {
+    "title": "Rhythm Lab Radio, Dec 11",
+    "happenedAt": "2026-12-11T12:00:00Z"
+   },
+   "firstMonth": 0,
+   "byMonth": [
+    5,
+    10,
+    14,
+    19,
+    24,
+    29,
+    33,
+    38,
+    43,
+    48,
+    52,
+    57
+   ]
+  },
+  "registrar": {
+   "count": 9,
+   "items": [],
+   "latest": {
+    "title": "Course: Generative Audio",
+    "happenedAt": "2026-10-02T12:00:00Z"
+   },
+   "firstMonth": 0,
+   "byMonth": [
+    1,
+    2,
+    2,
+    3,
+    4,
+    5,
+    5,
+    6,
+    7,
+    8,
+    8,
+    9
+   ]
+  },
+  "bookstore": {
+   "count": 0,
+   "items": [],
+   "latest": null,
+   "firstMonth": null,
+   "byMonth": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "courses": [
+  {
+   "id": "c1",
+   "code": "RH 101",
+   "title": "Generative Audio",
+   "blurb": null,
+   "itemIds": [],
+   "credits": 3
+  }
+ ],
+ "coursesByBuilding": {
+  "c1": {
+   "workshop": 3,
+   "library": 20,
+   "lecture_hall": 5,
+   "station": 9,
+   "trophy_case": 1,
+   "registrar": 1,
+   "bookstore": 0
+  }
+ },
+ "trails": {},
+ "paLines": [],
+ "migrations": {
+  "count": 7,
+  "list": []
+ },
+ "status": "ready"
+}

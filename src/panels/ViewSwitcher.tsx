@@ -16,7 +16,7 @@ const HINT: Record<ViewMode, string> = {
 export function ViewSwitcher() {
   const view = useApp((s) => s.view);
   return (
-    <div className="pointer-events-none fixed bottom-40 left-1/2 z-20 md:bottom-4 flex -translate-x-1/2 flex-col items-center gap-2">
+    <div className="pointer-events-none fixed top-24 left-1/2 z-20 md:top-auto md:bottom-4 flex -translate-x-1/2 flex-col items-center gap-2">
       <div role="radiogroup" aria-label="View" className="pointer-events-auto flex rounded-full border-2 border-ink bg-paper p-1 shadow-lg">
         {MODES.map((m) => (
           <button
@@ -25,7 +25,7 @@ export function ViewSwitcher() {
             role="radio"
             aria-checked={view === m.id}
             onClick={() => setView(m.id)}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold ${view === m.id ? "bg-ink text-paper" : "text-ink hover:bg-ink/10"}`}
+            className={`rounded-full px-3 py-1.5 text-sm font-semibold whitespace-nowrap md:px-4 ${view === m.id ? "bg-ink text-paper" : "text-ink hover:bg-ink/10"}`}
           >
             {m.label}
           </button>

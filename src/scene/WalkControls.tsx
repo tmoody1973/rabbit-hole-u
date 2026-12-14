@@ -6,6 +6,7 @@ import type { BuildingId } from "../shared/types";
 import { doorAt, doorsFor, obstacles, resolveMove, WALK_BOUNDS } from "./collision";
 import { BUILDINGS, GATE, type Step, type V2 } from "./layout";
 import { getState, select, setView, useApp } from "../state/store";
+import { approachPoint, routeTo } from "./route";
 
 export const WALK_SPEED = 2.4; // units per second: the yard crossed in about nine seconds. The walk clip has a short stride, so its feet set the pace.
 const TURN = 2.2; // rad/s, Walk with Tabs
@@ -41,7 +42,21 @@ export const walk = {
   /** Bumped when Tabs reaches a door; Tabs waves. */
   wave: 0,
   atDoor: null as BuildingId | null,
+  /** "Walk there with Tabs": the building asked for, and the waypoints still to go (autopilot). */
+  request: null as BuildingId | null,
+  goal: null as BuildingId | null,
+  route: [] as V2[],
 };
+
+/** Send Tabs to a building's door in the walking view; it opens the building on arrival (U4). */
+export function walkTo(id: BuildingId) {
+  walk.request = id;
+  walk.goal = null;
+  walk.route = [];
+  setView("walk");
+}
+
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const typing = () => {
   const a = document.activeElement as HTMLElement | null;
@@ -74,6 +89,7 @@ export function WalkControls({ steps }: { steps: Record<BuildingId, Step> }) {
     cam.updateProjectionMatrix();
     walk.stick = [0, 0];
     walk.moving = false;
+    if (view === "orbit") { walk.goal = null; walk.route = []; walk.request = null; }
     return () => void (cam.rotation.order = "XYZ");
   }, [view, camera]);
 
@@ -83,8 +99,30 @@ export function WalkControls({ steps }: { steps: Record<BuildingId, Step> }) {
     const step = Math.min(dt, 0.25);
     const k = keys();
     const held = typing() ? { forward: false, back: false, left: false, right: false } : k;
-    const fwd = clamp((held.forward ? 1 : 0) - (held.back ? 1 : 0) + walk.stick[1]);
-    const side = clamp((held.right ? 1 : 0) - (held.left ? 1 : 0) + walk.stick[0]);
+    let fwd = clamp((held.forward ? 1 : 0) - (held.back ? 1 : 0) + walk.stick[1]);
+    let side = clamp((held.right ? 1 : 0) - (held.left ? 1 : 0) + walk.stick[0]);
+
+    // Autopilot: any key or stick input takes the wheel back.
+    if (walk.request && view === "walk") {
+      walk.goal = walk.request;
+      walk.request = null;
+      walk.route = routeTo(walk.pos, approachPoint(walk.goal, doors[walk.goal]), boxes, WALK_BOUNDS);
+    }
+    if (walk.goal && (fwd || side)) { walk.goal = null; walk.route = []; }
+    if (walk.goal) {
+      while (walk.route.length && Math.hypot(walk.route[0][0] - walk.pos[0], walk.route[0][1] - walk.pos[1]) < 0.45) walk.route.shift();
+      if (walk.route.length) {
+        const [tx, tz] = walk.route[0];
+        const diff = wrapAngle(Math.atan2(tx - walk.pos[0], tz - walk.pos[1]) - walk.heading);
+        walk.heading += Math.max(-TURN * 2.5 * step, Math.min(TURN * 2.5 * step, diff));
+        fwd = Math.abs(diff) < 0.9 ? 1 : 0;
+        side = 0;
+      } else {
+        // Arrived. The door trigger usually fired on the way in; cover a goal that was already underfoot.
+        if (getState().selected !== walk.goal) { select(walk.goal); walk.wave += 1; }
+        walk.goal = null;
+      }
+    }
 
     let dx = 0, dz = 0;
     if (view === "walk") {
