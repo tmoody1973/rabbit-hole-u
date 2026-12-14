@@ -9,7 +9,6 @@ import { AsyncBody } from "./PanelShell";
 /** The seals' file lives in public/ (the share-image edge function reads the same one). */
 export const SEAL_SRC = "/og-assets/seal.png";
 const OWNER_ID = "owner";
-const OWNER_NAME = "Tarik Moody"; // the owner campus; a visitor campus names itself through the page response
 
 export const SEAT_ROLE: Record<string, string> = {
   chair: "Chair",
@@ -72,7 +71,8 @@ function Colophon({ data }: { data: CampusPayload["colophon"] }) {
       <h3 className="font-heading text-base font-bold text-ink">Colophon</h3>
       <p>
         Building this campus cost ${data.costUsd.toFixed(2)} across {n(data.providers, "provider", "providers")} and {n(data.calls, "gateway call", "gateway calls")}.
-        All of it went through Netlify AI Gateway: no API keys in this codebase.
+        Every model call went through Netlify AI Gateway. The voice runs on its own realtime key and Apple Music previews on a
+        developer token. No API keys in this codebase.
       </p>
     </section>
   );
@@ -86,15 +86,15 @@ const Stat = ({ n, label }: { n: number; label: string }) => (
 );
 
 /** The transcript document: header, seal, totals, course rows, the generated page with its receipts, committee, colophon. */
-export function TranscriptView({ page, campus, campusId }: { page: PageResponse; campus: CampusPayload; campusId: string }) {
-  const name = page.campusName ?? (campusId === OWNER_ID ? OWNER_NAME : "Transcript");
-  const [copied, setCopied] = useState(false);
+export function TranscriptView({ page, campus }: { page: PageResponse; campus: CampusPayload }) {
+  const name = page.campusName ?? "Official transcript";
+  const [copied, setCopied] = useState<"idle" | "ok" | "failed">("idle");
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(location.href);
-      setCopied(true);
+      setCopied("ok");
     } catch {
-      setCopied(false);
+      setCopied("failed");
     }
   };
   const credits = campus.courses.reduce((t, c) => t + c.credits, 0);
@@ -104,7 +104,9 @@ export function TranscriptView({ page, campus, campusId }: { page: PageResponse;
       <header className="flex flex-wrap items-center justify-between gap-3">
         <span className="font-heading text-2xl font-bold">Rabbit Hole U</span>
         <div className="flex items-center gap-3">
-          {copied && <span role="status" className="text-sm text-slate">Link copied</span>}
+          {copied !== "idle" && (
+            <span role="status" className="text-sm text-slate">{copied === "ok" ? "Link copied" : "Couldn't copy. Copy the address from your browser's address bar."}</span>
+          )}
           <Button variant="secondary" onPress={copy}>Copy link</Button>
           <a href="/" className="inline-flex min-h-11 items-center rounded-full bg-ink px-5 font-bold text-paper">Visit the campus</a>
         </div>
@@ -154,13 +156,21 @@ export function TranscriptView({ page, campus, campusId }: { page: PageResponse;
   );
 }
 
-/** A shared `/t/<pageId>` link: the transcript on its own page. The page names its campus when the server says so. */
+const Expired = () => (
+  <div role="status" className="mx-auto grid max-w-xl gap-4 px-4 py-16 text-center">
+    <h1 className="font-heading text-3xl font-bold">This campus has expired</h1>
+    <p>Visitor campuses are kept for seven days, and this one is gone. The owner&apos;s campus is still open.</p>
+    <a href="/" className="mx-auto inline-flex min-h-11 items-center rounded-full bg-ink px-5 font-bold text-paper">Visit the campus</a>
+  </div>
+);
+
+/** A shared `/t/<pageId>` link: the transcript on its own page, from one page request and then that page's own campus. */
 export function SharedTranscript({ pageId }: { pageId: string }) {
   const page = useRequest(() => getPage(pageId), [pageId]);
   return (
     <main className="min-h-dvh bg-[#DDEBD9]">
-      <AsyncBody state={page}>{(p) => <WithCampus page={p} />}</AsyncBody>
-      {page.status === "error" && (
+      {page.status === "error" && page.http === 404 ? <Expired /> : <AsyncBody state={page}>{(p) => <WithCampus page={p} />}</AsyncBody>}
+      {page.status === "error" && page.http !== 404 && (
         <div className="mx-auto max-w-4xl px-4 pb-8">
           <a href="/" className="inline-flex min-h-11 items-center rounded-full bg-ink px-5 font-bold text-paper">Visit the campus</a>
         </div>
@@ -170,9 +180,10 @@ export function SharedTranscript({ pageId }: { pageId: string }) {
 }
 
 function WithCampus({ page }: { page: PageResponse }) {
-  const campusId = page.campusId ?? OWNER_ID;
+  const campusId = page.campusId ?? OWNER_ID; // older pages carry no campus id
   const campus = useRequest(() => getCampus(campusId), [campusId]);
+  if (campus.status === "error" && campus.http === 404) return <Expired />;
   return (
-    <AsyncBody state={campus}>{(c) => <TranscriptView page={page} campus={c} campusId={campusId} />}</AsyncBody>
+    <AsyncBody state={campus}>{(c) => <TranscriptView page={page} campus={c} />}</AsyncBody>
   );
 }

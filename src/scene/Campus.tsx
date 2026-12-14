@@ -14,7 +14,7 @@ import { Ground } from "./Ground";
 import { Lighting } from "./Lighting";
 import { Props } from "./Props";
 import { Students } from "./Students";
-import { Committee } from "./Committee";
+import { CommitteeLayer } from "./Committee";
 import { FirstPerson } from "./FirstPerson";
 import { KEY_MAP, WalkControls, walk, walkStatus } from "./WalkControls";
 import { tabsStatus } from "./Tabs";
@@ -121,9 +121,9 @@ export function Campus({ counts, unavailable = false, committee = [] }: CampusPr
       <ErrorBoundary fallback={null}>
         <Suspense fallback={null}>
           <Students />
-          {committee.length > 0 && <Committee seats={committee} />}
         </Suspense>
       </ErrorBoundary>
+      {committee.length > 0 && <CommitteeLayer seats={committee} />}
       <CameraRig />
       <WalkControls steps={steps} />
       <FirstPerson />

@@ -13,7 +13,7 @@ const NOUN: Record<BuildingId, string> = {
   trophy_case: "wins", registrar: "courses", bookstore: "products",
 };
 
-const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /**
  * U3: name, one stat line, the latest item and "Click to go inside". Placed beside the building by

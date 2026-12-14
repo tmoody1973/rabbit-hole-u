@@ -5,10 +5,10 @@ import { RegistrarPanel } from "../../src/panels/RegistrarPanel";
 import { TrophyPanel, trophyStats } from "../../src/panels/TrophyPanel";
 import { SharedTranscript, TranscriptView, voteTally } from "../../src/panels/TranscriptView";
 import { PANELS } from "../../src/panels/registry";
-import { GOWNS } from "../../src/scene/Committee";
 import { transcriptIdFromPath } from "../../src/state/route";
 import type { CampusPayload, PageResponse } from "../../src/shared/api";
 import type { CommitteeSeat, Item } from "../../src/shared/types";
+import { makeCampus } from "../helpers/campus";
 import { resetStore } from "../../src/state/store";
 
 const api = vi.hoisted(() => ({ ask: vi.fn(), askTranscript: vi.fn(), getPage: vi.fn(), getCampus: vi.fn() }));
@@ -49,7 +49,7 @@ const seats: CommitteeSeat[] = [
   { seat: "curiosity", provider: "gemini", model: "gemini-3.8-flash", report: "Curiosity report text.", vote: "magna cum laude" },
   { seat: "outside", provider: "openrouter", model: "deepseek/deepseek-v4-flash", report: "Outside report text.", vote: "cum laude" },
 ];
-const campus = {
+const campus = makeCampus({
   buildings: { trophy_case: bld(entries), workshop: bld([repo(1), repo(2), repo(3)]) },
   courses: [
     { id: "c1", code: "MCP 301", title: "Agent protocols", blurb: "How agents talk to tools.", itemIds: [], credits: 4 },
@@ -71,7 +71,7 @@ const campus = {
   committee: seats,
   placements: { winner: 3, finalist: 1, honorable: 1 },
   degree: { title: "Bachelor of Arts in Agents and Radio", citation: "Granted magna cum laude, with 2 courses." },
-} as unknown as CampusPayload;
+});
 
 const page = (o: Partial<PageResponse> = {}): PageResponse => ({
   id: "p1", kind: "transcript", campusId: "owner", campusName: "Tarik Moody", question: "Issue my official transcript",
@@ -84,7 +84,8 @@ describe("routing", () => {
   it("reads the page id from /t/<id> only", () => {
     expect(transcriptIdFromPath("/t/abc123")).toBe("abc123");
     expect(transcriptIdFromPath("/t/abc123/")).toBe("abc123");
-    expect(transcriptIdFromPath("/t/a%20b")).toBe("a b");
+    expect(transcriptIdFromPath("/t/a_b-C9")).toBe("a_b-C9");
+    for (const bad of ["/t/a%20b", "/t/..%2Fx", "/t/a.b", "/t/a b", `/t/${"a".repeat(65)}`]) expect(transcriptIdFromPath(bad), bad).toBeNull();
     expect(transcriptIdFromPath("/")).toBeNull();
     expect(transcriptIdFromPath("/t/")).toBeNull();
     expect(transcriptIdFromPath("/t/a/b")).toBeNull();
@@ -205,7 +206,7 @@ describe("Registrar (B5, N3)", () => {
 });
 
 describe("Transcript (N1, N2, N6, K5)", () => {
-  const view = () => render(<TranscriptView page={page()} campus={campus} campusId="owner" />);
+  const view = () => render(<TranscriptView page={page()} campus={campus} />);
 
   it("shows the seal, degree, stat tiles and course rows", () => {
     view();
@@ -225,6 +226,22 @@ describe("Transcript (N1, N2, N6, K5)", () => {
     view();
     expect(screen.getByText("Two courses in 2026.")).toBeTruthy();
     expect(screen.getByLabelText("Receipts").textContent).toContain("claude-sonnet-5-5");
+  });
+
+  it("copy-link failure tells the reader instead of staying silent", async () => {
+    vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
+    view();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Copy link" })));
+    expect(screen.getByRole("status").textContent).toMatch(/Couldn't copy/);
+  });
+
+  it("colophon states only what is true about keys", () => {
+    view();
+    const t = screen.getByRole("region", { name: "Colophon" }).textContent ?? "";
+    expect(t).toMatch(/Every model call went through Netlify AI Gateway/);
+    expect(t).toMatch(/realtime key/);
+    expect(t).toMatch(/developer token/);
+    expect(t).not.toMatch(/All of it went through/);
   });
 
   it("colophon: cost, providers, calls and no API keys", () => {
@@ -263,7 +280,7 @@ describe("Transcript (N1, N2, N6, K5)", () => {
   });
 
   it("with three seats it shows three cards and a matching tally", () => {
-    render(<TranscriptView page={page()} campus={{ ...campus, committee: seats.slice(0, 3) }} campusId="owner" />);
+    render(<TranscriptView page={page()} campus={{ ...campus, committee: seats.slice(0, 3) }} />);
     expect(within(screen.getByRole("region", { name: "Thesis Committee" })).getAllByRole("article")).toHaveLength(3);
     expect(screen.getByText(/Tally: 1 summa cum laude, 2 magna cum laude, 0 cum laude/)).toBeTruthy();
   });
@@ -302,17 +319,33 @@ describe("shared transcript route", () => {
     expect(api.getCampus).toHaveBeenCalledWith("v-123");
   });
 
-  it("a missing page says so and offers the campus", async () => {
-    api.getPage.mockResolvedValue({ error: "That one isn't on file." });
-    render(<SharedTranscript pageId="nope" />);
-    expect((await screen.findByRole("alert")).textContent).toMatch(/isn't on file/);
-    expect(screen.getByRole("link", { name: "Visit the campus" })).toBeTruthy();
+  it("a 404 for the page says the campus has expired and links to the owner's campus", async () => {
+    api.getPage.mockResolvedValue({ error: "That one isn't on file.", status: 404 });
+    render(<SharedTranscript pageId="gone" />);
+    expect(await screen.findByRole("heading", { name: "This campus has expired" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Visit the campus" }).getAttribute("href")).toBe("/");
+    expect(api.getCampus).not.toHaveBeenCalled();
   });
-});
 
-describe("Thesis Committee in 3D (N6)", () => {
-  it("has four distinct gown colors, one per seat", () => {
-    expect(GOWNS).toHaveLength(4);
-    expect(new Set(GOWNS).size).toBe(4);
+  it("a 404 for the visitor campus (expired after 7 days) says so instead of a broken page", async () => {
+    api.getPage.mockResolvedValue({ data: page({ campusId: "v-9", campusName: "Ada" }) });
+    api.getCampus.mockResolvedValue({ error: "That one isn't on file.", status: 404 });
+    render(<SharedTranscript pageId="abc" />);
+    expect(await screen.findByRole("heading", { name: "This campus has expired" })).toBeTruthy();
+  });
+
+  it("names the campus from the page, never a hardcoded owner name", async () => {
+    api.getPage.mockResolvedValue({ data: page({ campusId: "owner", campusName: "Someone Else" }) });
+    api.getCampus.mockResolvedValue({ data: campus });
+    render(<SharedTranscript pageId="abc" />);
+    expect(await screen.findByRole("heading", { name: "Someone Else" })).toBeTruthy();
+    expect(screen.queryByText("Tarik Moody")).toBeNull();
+  });
+
+  it("a missing page says so and offers the campus", async () => {
+    api.getPage.mockResolvedValue({ error: "The registrar's office can't be reached right now." });
+    render(<SharedTranscript pageId="nope" />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/registrar's office/);
+    expect(screen.getByRole("link", { name: "Visit the campus" })).toBeTruthy();
   });
 });

@@ -5,6 +5,7 @@ import { HoverCard } from "../../src/panels/HoverCard";
 import { LibraryPanel } from "../../src/panels/LibraryPanel";
 import { WorkshopPanel } from "../../src/panels/WorkshopPanel";
 import { BuildingPanel, PANELS } from "../../src/panels/registry";
+import { makeCampus } from "../helpers/campus";
 import type { CampusPayload } from "../../src/shared/api";
 import type { BuildingId, Item, Source } from "../../src/shared/types";
 import { getState, resetStore, select, setHovered } from "../../src/state/store";
@@ -51,13 +52,13 @@ const books = [
 function bld(items: Item[]) {
   return { count: items.length, latest: null, items, firstMonth: null, byMonth: new Array(12).fill(0) };
 }
-const campus = {
+const campus = makeCampus({
   buildings: { workshop: bld(repos), library: bld([...shelfStars, ...books, ...stars]), lecture_hall: bld([video]), station: bld([episode]), trophy_case: bld([]), registrar: bld([]), bookstore: bld([]) },
   courses: [{ id: "c1", code: "CS 301", title: "Agents", blurb: null, itemIds: shelfStars.filter((s) => s.meta.shelf === "shelf 0").map((s) => s.id), credits: 3 }],
   coursesByBuilding: {},
   trails: { "github_repo:o/OneLot": trailFor([...stars.slice(0, 5), video, episode, ...stars.slice(5)]) },
   audible: { totalHours: 23.51, byMonth: [0, 0, 0.012, 0, 10.137, 0.178, 6.372, 5.428, 0, 0, 0, 1.387] },
-} as unknown as CampusPayload;
+});
 
 describe("Workshop panel (B1)", () => {
   it("lists every repo with its date", () => {

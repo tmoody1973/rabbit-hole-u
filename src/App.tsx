@@ -14,8 +14,14 @@ import { sharedTranscriptId } from "./state/route";
 import { ErrorBoundary, SceneUnavailable } from "./shared/ErrorBoundary";
 import { Button } from "@heroui/react";
 
-// The 3D campus fills the screen; the shell's panels float above it.
+/** A /t/<pageId> link opens the transcript alone: no campus request, no 3D scene. Anything else is the campus. */
 export function App() {
+  const shared = sharedTranscriptId();
+  return shared ? <SharedTranscript pageId={shared} /> : <CampusApp />;
+}
+
+// The 3D campus fills the screen; the shell's panels float above it.
+function CampusApp() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const aboutLink = useRef<HTMLButtonElement>(null);
   const [attempt, setAttempt] = useState(0);
@@ -26,8 +32,6 @@ export function App() {
           Object.entries(campus.data.buildings).map(([id, b]) => [id, b.count]),
         ) as Partial<Record<BuildingId, number>>)
       : undefined;
-  const shared = sharedTranscriptId();
-  if (shared) return <SharedTranscript pageId={shared} />; // a /t/<pageId> link opens the transcript, not the campus
   return (
     <>
       <KeyboardTargets />

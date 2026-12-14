@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { ErrorBoundary } from "../shared/ErrorBoundary";
 import type { CommitteeSeat } from "../shared/types";
 import { BUILDINGS, toWorld } from "./layout";
 import { PHONE, fitHeight, sceneStatus } from "./kit";
@@ -82,6 +83,20 @@ export function Committee({ seats }: { seats: CommitteeSeat[] }) {
     <group name="committee">
       {seats.slice(0, GOWNS.length).map((s, i) => <Examiner key={s.seat} index={i} count={n} gown={GOWNS[i]} />)}
     </group>
+  );
+}
+
+/**
+ * The committee with its own error boundary and Suspense, so a missing or slow committee asset (student-nod.glb,
+ * mortarboard.glb) never blanks Tabs and the walking students that share the scene.
+ */
+export function CommitteeLayer({ seats }: { seats: CommitteeSeat[] }) {
+  return (
+    <ErrorBoundary fallback={null}>
+      <Suspense fallback={null}>
+        <Committee seats={seats} />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 

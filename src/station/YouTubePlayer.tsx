@@ -12,7 +12,7 @@ interface YTNamespace {
     host: string;
     width: string;
     height: string;
-    playerVars: Record<string, number>;
+    playerVars: Record<string, number | string>;
     events: { onReady?: () => void; onStateChange?: (e: { data: number }) => void; onError?: (e: { data: number }) => void };
   }) => YTPlayer;
 }
@@ -26,19 +26,32 @@ const PLAYING = 1;
 /** Embedding disabled by the owner (101) or blocked in embedded players (150). */
 const UNEMBEDDABLE = new Set([101, 150]);
 
+/** How long the API script gets before the player gives up and the row falls back to its link. */
+export const API_TIMEOUT_MS = 8000;
+
 let api: Promise<YTNamespace> | null = null;
-/** Loads the IFrame API once per page. */
+/** Loads the IFrame API once per page. Rejects (and forgets the attempt) on a script error or after API_TIMEOUT_MS. */
 function loadApi(): Promise<YTNamespace> {
   if (window.YT?.Player) return Promise.resolve(window.YT);
-  api ??= new Promise<YTNamespace>((resolve) => {
+  api ??= new Promise<YTNamespace>((resolve, reject) => {
     const prev = window.onYouTubeIframeAPIReady;
+    const s = document.createElement("script");
+    const fail = () => {
+      clearTimeout(timer);
+      s.remove();
+      window.onYouTubeIframeAPIReady = prev;
+      api = null; // a later press may try again
+      reject(new Error("YouTube API did not load"));
+    };
+    const timer = setTimeout(fail, API_TIMEOUT_MS);
     window.onYouTubeIframeAPIReady = () => {
+      clearTimeout(timer);
       prev?.();
       resolve(window.YT!);
     };
-    const s = document.createElement("script");
     s.src = API_SRC;
     s.async = true;
+    s.onerror = fail;
     document.head.appendChild(s);
   });
   return api;
@@ -57,7 +70,7 @@ export function YouTubePlayer({ videoId, start, onUnembeddable }: { videoId: str
     let dead = false;
     let player: YTPlayer | null = null;
     let release: (() => void) | null = null;
-    void loadApi().then((YT) => {
+    loadApi().then((YT) => {
       if (dead || !host.current) return;
       // The API replaces its target element, so give it a throwaway child and keep React's div.
       const target = document.createElement("div");
@@ -67,7 +80,7 @@ export function YouTubePlayer({ videoId, start, onUnembeddable }: { videoId: str
         host: NOCOOKIE,
         width: "100%",
         height: "100%",
-        playerVars: { start: Math.max(0, Math.floor(start)), autoplay: 1, playsinline: 1, rel: 0 },
+        playerVars: { start: Math.max(0, Math.floor(start)), autoplay: 1, playsinline: 1, rel: 0, origin: window.location.origin },
         events: {
           onStateChange: (e) => {
             if (e.data !== (YT.PlayerState?.PLAYING ?? PLAYING) || !player) return;
@@ -80,6 +93,8 @@ export function YouTubePlayer({ videoId, start, onUnembeddable }: { videoId: str
           },
         },
       });
+    }, () => {
+      if (!dead) failed.current(); // blocked, offline or timed out: show the "Watch on YouTube" link instead of a blank box
     });
     return () => {
       dead = true;
@@ -91,6 +106,8 @@ export function YouTubePlayer({ videoId, start, onUnembeddable }: { videoId: str
   return <div ref={host} data-testid="yt-player" className="aspect-video w-full overflow-hidden rounded-2xl bg-ink [&_iframe]:size-full" />;
 }
 
+/** A YouTube video id: exactly 11 URL-safe characters. */
+export const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const HOSTS = ["www.youtube.com", "youtube.com", "m.youtube.com", "youtu.be"];
 
 /** `{ videoId, start }` from a YouTube watch link, or null when it is not a safe YouTube URL. */
@@ -100,7 +117,7 @@ export function parseYouTube(u: unknown): { videoId: string; start: number } | n
   const url = new URL(s);
   if (!HOSTS.includes(url.hostname)) return null;
   const videoId = url.hostname === "youtu.be" ? url.pathname.slice(1) : url.searchParams.get("v");
-  if (!videoId || !/^[\w-]+$/.test(videoId)) return null;
+  if (!videoId || !VIDEO_ID.test(videoId)) return null;
   const t = url.searchParams.get("t") ?? url.searchParams.get("start") ?? "0";
   const start = /^\d+$/.test(t) ? Number(t) : /^(\d+)s$/.test(t) ? Number(t.slice(0, -1)) : 0;
   return { videoId, start };

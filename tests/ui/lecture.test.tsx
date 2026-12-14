@@ -7,6 +7,7 @@ import type { AskResponse, CampusPayload } from "../../src/shared/api";
 import { audio, setAudioController } from "../../src/shared/audio";
 import type { Item } from "../../src/shared/types";
 import { YouTubePlayer } from "../../src/station/YouTubePlayer";
+import { makeCampus } from "../helpers/campus";
 import { resetStore } from "../../src/state/store";
 
 const askMock = vi.hoisted(() => vi.fn());
@@ -38,22 +39,22 @@ afterEach(() => {
 });
 
 const vid = (n: number, o: { title?: string; transcript?: boolean; playlist?: string; url?: string } = {}): Item => ({
-  id: `youtube:v${n}`, campusId: "owner", source: "youtube", building: "lecture_hall", title: o.title ?? `Video ${n}`, summary: null,
-  url: o.url ?? `https://www.youtube.com/watch?v=v${n}`, happenedAt: `2026-0${n}-10T00:00:00Z`,
-  meta: { channel: `Chan ${n}`, video_id: `v${n}`, playlist: o.playlist ?? "Playlist A", has_transcript: o.transcript ?? true },
+  id: `youtube:vid_000000${n}`, campusId: "owner", source: "youtube", building: "lecture_hall", title: o.title ?? `Video ${n}`, summary: null,
+  url: o.url ?? `https://www.youtube.com/watch?v=vid_000000${n}`, happenedAt: `2026-0${n}-10T00:00:00Z`,
+  meta: { channel: `Chan ${n}`, video_id: `vid_000000${n}`, playlist: o.playlist ?? "Playlist A", has_transcript: o.transcript ?? true },
 });
 const videos = [vid(1), vid(2, { transcript: false }), vid(3, { playlist: "Playlist B" }), vid(4)];
 const bld = (items: Item[]) => ({ count: items.length, latest: null, items, firstMonth: 0, byMonth: Array(12).fill(items.length) });
-const campus = {
+const campus = makeCampus({
   buildings: { lecture_hall: bld(videos) },
   courses: [
-    { id: "c1", code: "MCP 301", title: "Agent protocols", blurb: null, itemIds: ["youtube:v1", "youtube:v2", "github_star:x"], credits: 3 },
-    { id: "c2", code: "LLM 201", title: "Models", blurb: null, itemIds: ["youtube:v3"], credits: 2 },
+    { id: "c1", code: "MCP 301", title: "Agent protocols", blurb: null, itemIds: ["youtube:vid_0000001", "youtube:vid_0000002", "github_star:x"], credits: 3 },
+    { id: "c2", code: "LLM 201", title: "Models", blurb: null, itemIds: ["youtube:vid_0000003"], credits: 2 },
   ],
-} as unknown as CampusPayload;
+});
 
 const answer = (openui: string): AskResponse => ({ pageId: "p1", openui, spoken: "s", building: "lecture_hall", receipts: [], fromStacks: false });
-const MOMENT = `root = TranscriptPage("Agent memory", "He explained it at 12:34.", [m])\nm = LectureMoment("youtube:v1", "memory is a file", "Video 1", "https://www.youtube.com/watch?v=v1&t=754s")`;
+const MOMENT = `root = TranscriptPage("Agent memory", "He explained it at 12:34.", [m])\nm = LectureMoment("youtube:vid_0000001", "memory is a file", "Video 1", "https://www.youtube.com/watch?v=vid_0000001&t=754s")`;
 const unembeddable = () => players[0].opts.events.onError({ data: 150 });
 
 describe("Lecture hall panel (B3)", () => {
@@ -82,7 +83,7 @@ describe("Lecture hall panel (B3)", () => {
     await screen.findByText("memory is a file");
     expect(askMock).toHaveBeenCalledWith("owner", "agent memory", "lectures");
     const link = screen.getByRole("link", { name: "Video 1" });
-    expect(link.getAttribute("href")).toBe("https://www.youtube.com/watch?v=v1&t=754s");
+    expect(link.getAttribute("href")).toBe("https://www.youtube.com/watch?v=vid_0000001&t=754s");
   });
 
   it("shows the server's message when the search fails", async () => {
@@ -108,7 +109,7 @@ describe("Moment playback (M1, M2)", () => {
     expect(players).toHaveLength(0);
     fireEvent.click(within(screen.getByText("memory is a file").closest("blockquote")!).getByRole("button", { name: /Play/i }));
     await waitFor(() => expect(players).toHaveLength(1));
-    expect(players[0].opts.videoId).toBe("v1");
+    expect(players[0].opts.videoId).toBe("vid_0000001");
     expect(players[0].opts.host).toBe("https://www.youtube-nocookie.com");
     expect(players[0].opts.playerVars).toMatchObject({ start: 754, autoplay: 1 });
   });
@@ -120,7 +121,7 @@ describe("Moment playback (M1, M2)", () => {
     await waitFor(() => expect(players).toHaveLength(1));
     act(unembeddable);
     const link = within(card).getByRole("link", { name: /Watch on YouTube/i });
-    expect(link.getAttribute("href")).toBe("https://www.youtube.com/watch?v=v1&t=754s");
+    expect(link.getAttribute("href")).toBe("https://www.youtube.com/watch?v=vid_0000001&t=754s");
     expect(within(card).queryByTestId("yt-player")).toBeNull();
     expect(within(card).queryByRole("button", { name: /Play/i })).toBeNull();
   });
@@ -149,13 +150,44 @@ describe("Moment playback (M1, M2)", () => {
   });
 
   it("never plays or links a non-https moment URL", async () => {
-    askMock.mockResolvedValue({ data: answer(MOMENT.replace("https://www.youtube.com/watch?v=v1&t=754s", "javascript:alert(1)")) });
+    askMock.mockResolvedValue({ data: answer(MOMENT.replace("https://www.youtube.com/watch?v=vid_0000001&t=754s", "javascript:alert(1)")) });
     render(<LecturePanel data={campus} onClose={() => {}} />);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "q" } });
     fireEvent.click(screen.getByRole("button", { name: /Search what was said/i }));
     const card = (await screen.findByText("memory is a file")).closest("blockquote")!;
     expect(within(card).queryByRole("button", { name: /Play/i })).toBeNull();
-    expect(within(card).queryByRole("link")).toBeNull();
+    // the unsafe URL is never used; the link is rebuilt from the cited item
+    for (const a of within(card).getAllByRole("link")) expect(a.getAttribute("href")).toBe("https://www.youtube.com/watch?v=vid_0000001");
+  });
+
+  const searchFor = async (openui: string) => {
+    askMock.mockResolvedValue({ data: answer(openui) });
+    render(<LecturePanel data={campus} onClose={() => {}} />);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "q" } });
+    fireEvent.click(screen.getByRole("button", { name: /Search what was said/i }));
+    return (await screen.findByText("memory is a file")).closest("blockquote")!;
+  };
+
+  it("a model-written URL for a different video is not played: no player, links point at the cited item's video", async () => {
+    const card = await searchFor(MOMENT.replace("v=vid_0000001&t=754s", "v=EVILEVILEVI&t=9s"));
+    expect(within(card).queryByRole("button", { name: /Play/i })).toBeNull();
+    const hrefs = within(card).getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(hrefs.length).toBeGreaterThan(0);
+    for (const h of hrefs) expect(h).toBe("https://www.youtube.com/watch?v=vid_0000001");
+  });
+
+  it("a URL whose video id is not 11 URL-safe characters is not played", async () => {
+    const card = await searchFor(MOMENT.replace("v=vid_0000001&t=754s", "v=short"));
+    expect(within(card).queryByRole("button", { name: /Play/i })).toBeNull();
+  });
+
+  it("a matching URL still plays at the cited second, with the origin set", async () => {
+    const card = await searchFor(MOMENT);
+    fireEvent.click(within(card).getByRole("button", { name: /Play from 12:34/ }));
+    await waitFor(() => expect(players).toHaveLength(1));
+    expect(players[0].opts.videoId).toBe("vid_0000001");
+    expect(players[0].opts.playerVars.start).toBe(754);
+    expect(players[0].opts.playerVars.origin).toBe(window.location.origin);
   });
 });
 
@@ -171,5 +203,39 @@ describe("IFrame API loader", () => {
     (window as any).YT = { PlayerState: { PLAYING: 1 }, Player: class { constructor(_e: unknown, o: any) { players.push({ opts: o } as any); } destroy() {} pauseVideo() {} } };
     act(() => (window as any).onYouTubeIframeAPIReady());
     await waitFor(() => expect(players).toHaveLength(2));
+  });
+});
+
+describe("IFrame API loader failure (M2)", () => {
+  const fresh = async () => {
+    delete (window as any).YT;
+    vi.resetModules();
+    document.querySelectorAll('script[src="https://www.youtube.com/iframe_api"]').forEach((n) => n.remove());
+    return import("../../src/station/YouTubePlayer");
+  };
+
+  it("a script error falls back to the Watch on YouTube link, not a blank box", async () => {
+    const { PlayOrWatch } = await fresh();
+    render(<PlayOrWatch videoId="abcdefghijk" start={5} link="https://www.youtube.com/watch?v=abcdefghijk&t=5s" />);
+    fireEvent.click(screen.getByRole("button", { name: /Play/ }));
+    const tag = document.querySelector('script[src="https://www.youtube.com/iframe_api"]') as HTMLScriptElement;
+    act(() => void tag.onerror?.(new Event("error")));
+    await waitFor(() => expect(screen.queryByTestId("yt-player")).toBeNull());
+    expect(screen.getAllByRole("link", { name: "Watch on YouTube" })[0]!.getAttribute("href")).toContain("abcdefghijk");
+  });
+
+  it("no answer in 8 seconds falls back too, and a later press tries again", async () => {
+    vi.useFakeTimers();
+    try {
+      const { PlayOrWatch, API_TIMEOUT_MS } = await fresh();
+      render(<PlayOrWatch videoId="abcdefghijk" start={0} link="https://www.youtube.com/watch?v=abcdefghijk" />);
+      fireEvent.click(screen.getByRole("button", { name: /Play/ }));
+      expect(screen.getByTestId("yt-player")).toBeTruthy();
+      await act(async () => void vi.advanceTimersByTime(API_TIMEOUT_MS + 10));
+      expect(screen.queryByTestId("yt-player")).toBeNull();
+      expect(document.querySelectorAll('script[src="https://www.youtube.com/iframe_api"]')).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
