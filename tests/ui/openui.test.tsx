@@ -36,9 +36,9 @@ describe("Page", () => {
   it("TrackPreview plays through the audio controller and credits Apple Music", () => {
     const play = vi.fn();
     setAudioController({ play, stop: vi.fn() });
-    render(<Page openui={`root = TranscriptPage("T", "a", [t])\nt = TrackPreview("itm_9", "Song", "Artist", "https://a/x.jpg", "https://a/p.m4a", "https://music.apple.com/x")`} receipts={[]} />);
+    render(<Page openui={`root = TranscriptPage("T", "a", [t])\nt = TrackPreview("itm_9", "Song", "Artist", "https://is1-ssl.mzstatic.com/x.jpg", "https://audio-ssl.itunes.apple.com/p.m4a", "https://music.apple.com/x")`} receipts={[]} />);
     screen.getByRole("button", { name: /play preview/i }).click();
-    expect(play).toHaveBeenCalledWith("https://a/p.m4a");
+    expect(play).toHaveBeenCalledWith("https://audio-ssl.itunes.apple.com/p.m4a");
     expect(screen.getByText(/Apple Music/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /full track/i }).getAttribute("href")).toBe("https://music.apple.com/x");
     setAudioController({ play: () => {}, stop: () => {} });
@@ -51,6 +51,58 @@ describe("Page", () => {
   it("prints a receipt slip under the page", () => {
     render(<Page openui={SAMPLE} receipts={[receipt]} fromStacks />);
     expect(screen.getByText(/from the stacks/i)).toBeTruthy();
+  });
+});
+
+const page = (body: string, blocks: string) => `root = TranscriptPage("T", "a", [${blocks}])\n${body}`;
+
+describe("model-written URLs (item 3)", () => {
+  it("renders text only for javascript:, data: and http: links", () => {
+    for (const bad of ["javascript:alert(1)", "data:text/html,x", "http://evil.com/x"]) {
+      const { container, unmount } = render(<Page openui={page(`c = ItemCard("itm_1", "Plain title", "github_star", "Mar 4", "e", "${bad}")`, "c")} receipts={[]} />);
+      expect(screen.getByText("Plain title")).toBeTruthy();
+      expect(container.querySelector("a")).toBeNull();
+      unmount();
+    }
+  });
+  it("drops artwork, preview and full-track links that are off the allowlist", () => {
+    const { container } = render(<Page openui={page(`t = TrackPreview("itm_9", "Song", "Artist", "https://i.scdn.co@evil.com/a.jpg", "https://evil.com/p.m4a", "javascript:alert(1)")`, "t")} receipts={[]} />);
+    expect(screen.getByText("Song")).toBeTruthy();
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.queryByRole("button", { name: /play preview/i })).toBeNull();
+    expect(container.querySelector("a")).toBeNull();
+  });
+});
+
+describe("facts need an itemId (item 4)", () => {
+  it("draws nothing for components with an empty itemId, and never crashes", () => {
+    const body = [
+      `a = ItemCard("", "No id card", "github_star", "Mar 4")`,
+      `b = StatRow([{itemId: "", value: "9", label: "nope"}, {itemId: " ", value: "8", label: "nada"}])`,
+      `c = LectureMoment("", "A quote", "Video")`,
+      `d = CourseCard("", "CS1", "Course", "blurb", [])`,
+      `e = ProjectBench("", "Bench", "blurb", [])`,
+      `f = TrackPreview("", "Orphan song", "Artist", "https://i.scdn.co/a.jpg", "https://p.scdn.co/a", "https://music.apple.com/x")`,
+      `g = TopList("Top", [{itemId: "", label: "Ghost", reason: "r"}])`,
+      `h = TimelineStrip([{itemId: "", month: 3, label: "Ghost month"}])`,
+    ].join("\n");
+    render(<Page openui={page(body, "a, b, c, d, e, f, g, h")} receipts={[]} />);
+    for (const t of ["No id card", "nope", "nada", "A quote", "CS1", "Bench", "Orphan song", "Ghost", "Ghost month"]) {
+      expect(screen.queryByText(t)).toBeNull();
+    }
+  });
+  it("repeated ids in TopList and TimelineStrip do not collide React keys", () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const body = [
+      `g = TopList("Top", [{itemId: "itm_1", label: "First", reason: "r"}, {itemId: "itm_1", label: "Second", reason: "r"}])`,
+      `h = TimelineStrip([{itemId: "itm_2", month: 3, label: "One"}, {itemId: "itm_2", month: 3, label: "Two"}])`,
+    ].join("\n");
+    render(<Page openui={page(body, "g, h")} receipts={[]} />);
+    expect(screen.getByText("First")).toBeTruthy();
+    expect(screen.getByText("Second")).toBeTruthy();
+    expect(screen.getByText("Two")).toBeTruthy();
+    expect(err.mock.calls.some((c) => String(c[0]).includes("same key"))).toBe(false);
+    err.mockRestore();
   });
 });
 
