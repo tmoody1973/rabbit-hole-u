@@ -245,6 +245,28 @@ describe("POST /api/ask", () => {
       expect(again.r.body.pageId).toBe(b.r.body.pageId);
     });
 
+    it("an unscoped question that looks like a scope prefix cannot hit the scoped row", async () => {
+      const scoped = await composeSees("march", "lectures");
+      const forged = await composeSees("[lectures] march");
+      const ctl = await composeSees("\u0001lectures\u0001march");
+      if (scoped.r.status !== 200 || forged.r.status !== 200 || ctl.r.status !== 200) throw new Error("expected 200");
+      expect(forged.r.body.fromStacks).toBe(false);
+      expect(forged.r.body.pageId).not.toBe(scoped.r.body.pageId);
+      expect(ctl.r.body.fromStacks).toBe(false);
+      expect(ctl.r.body.pageId).not.toBe(scoped.r.body.pageId);
+      const keys = (await db.query<any>("select normalized from pages")).rows.map((r) => r.normalized);
+      expect(new Set(keys).size).toBe(keys.length);
+      expect(keys.filter((k: string) => k.includes("\u0001")).length).toBe(1);
+    });
+
+    it("scope that is not a short string is a 400 that lists the accepted values", async () => {
+      for (const scope of [null, 7, ["lectures"], "x".repeat(40)]) {
+        const r = await ask({ ...q("march"), scope }, { db, call: scripted({}).call });
+        expect(r.status).toBe(400);
+        expect(JSON.stringify(r.body)).toContain("scope must be one of");
+      }
+    });
+
     it("an unknown scope is a 400 naming the accepted values, with no model call", async () => {
       for (const scope of ["nope", "constructor", "__proto__", ""]) {
         const m = scripted({});
