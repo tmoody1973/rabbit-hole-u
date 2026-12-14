@@ -1,0 +1,230 @@
+// The persistent audio controller (M5, M6). One <audio> element lives here, outside React, so moving between
+// buildings never restarts it. Anything else that makes sound (a lecture, a song preview, the voice) ducks it:
+// pause, remember the second, resume when every duck is released.
+import { useMemo, useSyncExternalStore } from "react";
+import { safeMediaUrl } from "../openui/safeUrl";
+import { audio as seam, setAudioController } from "../shared/audio";
+
+export const RATES = [0.75, 1, 1.25, 1.5, 2] as const;
+export type Rate = (typeof RATES)[number];
+export type DuckReason = "video" | "preview" | "voice";
+
+export interface AudioSource {
+  /** An https audio file on an allowlisted host (safeMediaUrl). */
+  src: string;
+  title: string;
+  artist?: string;
+}
+export interface AudioState {
+  source: AudioSource | null;
+  playing: boolean;
+  time: number;
+  duration: number;
+  rate: Rate;
+  ducks: DuckReason[];
+  error: string | null;
+}
+
+const SKIP = 15;
+const idle: AudioState = { source: null, playing: false, time: 0, duration: 0, rate: 1, ducks: [], error: null };
+
+let el: HTMLAudioElement | null = null; // the episode
+let pv: HTMLAudioElement | null = null; // a song preview
+let previewing = false;
+let snap: AudioState = idle;
+// Set when a duck paused a playing episode: the second to come back to. Cleared by any deliberate pause/play.
+let resumeAt: number | null = null;
+const ducks = new Set<DuckReason>();
+const listeners = new Set<() => void>();
+
+const emit = (patch: Partial<AudioState>): void => {
+  snap = { ...snap, ...patch, ducks: [...ducks] };
+  listeners.forEach((l) => l());
+};
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
+export const getAudio = (): AudioState => snap;
+
+const sync = (): void => {
+  if (!el) return;
+  emit({ playing: !el.paused, time: el.currentTime, duration: Number.isFinite(el.duration) ? el.duration : 0 });
+};
+
+const start = (a: HTMLAudioElement, onFail?: () => void): void => {
+  void Promise.resolve(a.play()).catch(() => onFail?.());
+};
+
+/** Created on first use; preload stays "none" until a source is chosen (reduced data). */
+function episodeEl(): HTMLAudioElement {
+  if (el) return el;
+  const a = new Audio();
+  a.preload = "none";
+  for (const ev of ["play", "pause", "timeupdate", "durationchange", "loadedmetadata", "seeked"]) a.addEventListener(ev, sync);
+  a.addEventListener("ended", () => {
+    resumeAt = null;
+    sync();
+  });
+  a.addEventListener("error", () => emit({ playing: false, error: "This episode would not play." }));
+  el = a;
+  return a;
+}
+
+// ---- Media Session (lock screen / headset controls) ----
+function mediaSession(source: AudioSource): void {
+  if (typeof navigator === "undefined" || !("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
+  const ms = navigator.mediaSession;
+  ms.metadata = new MediaMetadata({ title: source.title, artist: source.artist ?? "" });
+  const on = (action: MediaSessionAction, fn: MediaSessionActionHandler) => {
+    try {
+      ms.setActionHandler(action, fn);
+    } catch {
+      /* an action this browser does not support */
+    }
+  };
+  on("play", () => resume());
+  on("pause", () => pause());
+  on("seekbackward", (d) => skip(-(d.seekOffset ?? SKIP)));
+  on("seekforward", (d) => skip(d.seekOffset ?? SKIP));
+  on("seekto", (d) => d.seekTime != null && seek(d.seekTime));
+}
+
+// ---- transport ----
+/** Start (or continue) an episode. False when the URL is not an https audio file on an allowed host. */
+export function play(source: AudioSource): boolean {
+  const src = safeMediaUrl(source.src);
+  if (!src) {
+    emit({ error: "That audio source isn't allowed." });
+    return false;
+  }
+  resumeAt = null; // a deliberate play outranks a pending duck-resume
+  stopPreview();
+  seam.pauseForeign();
+  const a = episodeEl();
+  if (snap.source?.src !== src) {
+    a.preload = "auto";
+    a.src = src;
+    emit({ source: { ...source, src }, time: 0, duration: 0, error: null });
+  } else emit({ error: null });
+  a.playbackRate = snap.rate;
+  mediaSession(source);
+  start(a, () => emit({ playing: false, error: "Press play to start." }));
+  return true;
+}
+function resume(): void {
+  if (snap.source) play(snap.source);
+}
+export function pause(): void {
+  resumeAt = null;
+  el?.pause();
+}
+export function seek(sec: number): void {
+  if (!el) return;
+  const max = Number.isFinite(el.duration) ? el.duration : Infinity;
+  el.currentTime = Math.min(Math.max(0, sec), max);
+  sync();
+}
+export const skip = (delta: number): void => {
+  if (el) seek(el.currentTime + delta);
+};
+export function setRate(rate: Rate): void {
+  if (!el) return emit({ rate });
+  el.playbackRate = rate;
+  emit({ rate });
+}
+/** Stop and forget the episode (the mini-player's close button). */
+export function close(): void {
+  resumeAt = null;
+  if (el) {
+    el.pause();
+    el.removeAttribute?.("src");
+    el.src = "";
+  }
+  emit({ source: null, playing: false, time: 0, duration: 0, error: null });
+}
+
+// ---- ducking (M6) ----
+export function duck(reason: DuckReason): void {
+  if (!ducks.size && el && !el.paused) {
+    resumeAt = el.currentTime;
+    el.pause();
+  }
+  ducks.add(reason);
+  emit({});
+}
+export function unduck(reason: DuckReason): void {
+  if (!ducks.delete(reason)) return;
+  emit({});
+  if (ducks.size || resumeAt === null || !el) return;
+  const at = resumeAt;
+  resumeAt = null;
+  if (Math.abs(el.currentTime - at) > 0.5) el.currentTime = at;
+  start(el);
+}
+/** Duck while `fn` runs; released on success, failure or a denied microphone alike. */
+export async function duckDuring<T>(reason: DuckReason, fn: () => Promise<T>): Promise<T> {
+  duck(reason);
+  try {
+    return await fn();
+  } finally {
+    unduck(reason);
+  }
+}
+
+// ---- song previews (the audio seam) ----
+function stopPreview(): void {
+  if (!previewing) return;
+  previewing = false;
+  pv?.pause();
+  unduck("preview");
+}
+function playPreview(url: string): void {
+  const src = safeMediaUrl(url);
+  if (!src) return;
+  stopPreview();
+  if (!pv) {
+    pv = new Audio();
+    for (const ev of ["ended", "pause", "error"]) pv.addEventListener(ev, stopPreview);
+  }
+  pv.src = src;
+  previewing = true;
+  duck("preview");
+  start(pv, stopPreview);
+}
+
+/** Make this controller the one the seam drives. Called once at load; tests may call it again. */
+export function installAudioController(): void {
+  setAudioController({
+    play: playPreview,
+    stop: stopPreview,
+    duck: (r) => duck(r),
+    unduck: (r) => unduck(r),
+  });
+}
+installAudioController();
+
+/** Test hook: a clean slate. */
+export function resetAudio(): void {
+  el = null;
+  pv = null;
+  previewing = false;
+  resumeAt = null;
+  ducks.clear();
+  snap = idle;
+  listeners.forEach((l) => l());
+}
+
+export function useAudio() {
+  const s = useSyncExternalStore(subscribe, getAudio, getAudio);
+  return useMemo(() => ({ ...s, play, pause, resume, seek, skip, setRate, duck, unduck, close }), [s]);
+}
+
+/** "1:05:09" or "5:09". */
+export function clock(sec: number): string {
+  const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}

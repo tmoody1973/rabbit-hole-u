@@ -13,6 +13,7 @@ import { ErrorBoundary, SceneUnavailable } from "./shared/ErrorBoundary";
 import { Button } from "@heroui/react";
 import { CampusHeader, StatusStrip } from "./panels/StatusStrip";
 import { TourCard } from "./panels/TourCard";
+import { MiniPlayer } from "./station/MiniPlayer";
 import { BadgeLabels } from "./scene/Badges";
 import { GuidedTour } from "./scene/GuidedTour";
 import { statusCounts } from "./state/tour";
@@ -75,6 +76,7 @@ export function App() {
       <TouchStick />
       <BuildingPanel state={campus} />
       {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} migrationCount={campus.status === "data" ? campus.data.migrations?.count : undefined} restoreFocus={() => aboutLink.current} />}
+      <MiniPlayer />
       <ToastHost />
     </>
   );
