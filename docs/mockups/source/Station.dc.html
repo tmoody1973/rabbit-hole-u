@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Radio station panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F2A2E}a:hover{color:#B5371F}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; height: 900px; overflow: hidden; background: #DDEBD9; font-family: Inter, system-ui, sans-serif; color: #1F2A2E">
+<div style="position: absolute; inset: 0">
+<dc-import name="Campus" focus="station" layout="left" hint-size="100%,900px"></dc-import>
+</div>
+<div style="position: absolute; top: 24px; left: 32px; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700">Rabbit Hole U</div>
+
+<div style="position: absolute; top: 24px; right: 24px; bottom: 24px; width: min(540px, calc(100% - 48px)); display: flex; flex-direction: column; border-radius: 20px; background: #FBF7EF; border: 2px solid #1F2A2E; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px; background: #B5371F; color: #FFFFFF">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700">Radio station</h1>
+<div style="font-size: 14px">Ask the year anything, or let it play</div>
+</div>
+<a href="Main.dc.html" aria-label="Back to campus" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 22px; background: #FBF7EF; color: #1F2A2E">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+</a>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 20px 24px; overflow: auto">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<a href="OnAir.dc.html" style="display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 14px; background: #1F2A2E; color: #FFFFFF; text-decoration: none"><span style="font-size: 12px; font-weight: 700; letter-spacing: 0.6px; color: #FFD27A">STUDIO A</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">The request line</span><span style="font-size: 13px; line-height: 1.4">Go on air and ask out loud</span></a>
+<a href="Countdown.dc.html" style="display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 14px; background: #FFE2D9; border: 2px solid #B5371F; text-decoration: none"><span style="font-size: 12px; font-weight: 700; letter-spacing: 0.6px; color: #8E2A17">YEAR-END SPECIAL</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">Play the countdown</span><span style="font-size: 13px; line-height: 1.4; color: #3C4A4F">Top ten of 2026, about two minutes</span></a>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">The record wall: your year in music</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="position: relative; aspect-ratio: 1 / 1; border-radius: 10px; background: #2F7F86"><button aria-label="Play preview of top song 1" style="position: absolute; right: 6px; bottom: 6px; width: 44px; height: 44px; border-radius: 22px; border: none; background: #FBF7EF"><svg width="16" height="16" viewBox="0 0 24 24" fill="#1F2A2E" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg></button></div><span style="font-size: 13px; font-weight: 600">[Top song 1]</span><span style="font-size: 12px; color: #55636A">[Artist]</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="position: relative; aspect-ratio: 1 / 1; border-radius: 10px; background: #6B5BB5"><button aria-label="Play preview of top song 2" style="position: absolute; right: 6px; bottom: 6px; width: 44px; height: 44px; border-radius: 22px; border: none; background: #FBF7EF"><svg width="16" height="16" viewBox="0 0 24 24" fill="#1F2A2E" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg></button></div><span style="font-size: 13px; font-weight: 600">[Top song 2]</span><span style="font-size: 12px; color: #55636A">[Artist]</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="position: relative; aspect-ratio: 1 / 1; border-radius: 10px; background: #E0A12B"><button aria-label="Play preview of top song 3" style="position: absolute; right: 6px; bottom: 6px; width: 44px; height: 44px; border-radius: 22px; border: none; background: #FBF7EF"><svg width="16" height="16" viewBox="0 0 24 24" fill="#1F2A2E" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg></button></div><span style="font-size: 13px; font-weight: 600">[Top song 3]</span><span style="font-size: 12px; color: #55636A">[Artist]</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="position: relative; aspect-ratio: 1 / 1; border-radius: 10px; background: #2E6B4F"><button aria-label="Play preview of top song 4" style="position: absolute; right: 6px; bottom: 6px; width: 44px; height: 44px; border-radius: 22px; border: none; background: #FBF7EF"><svg width="16" height="16" viewBox="0 0 24 24" fill="#1F2A2E" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg></button></div><span style="font-size: 13px; font-weight: 600">[Top song 4]</span><span style="font-size: 12px; color: #55636A">[Artist]</span></div>
+</div>
+<div style="font-size: 12px; color: #55636A">30-second previews from Apple Music. <a href="#" style="font-weight: 600">Listen on Apple Music</a></div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D9CBAA">
+<span style="font-size: 12px; font-weight: 700; letter-spacing: 0.6px; color: #8E2A17">STUDIO B: MADE HERE</span>
+<a href="#" style="font-size: 14px; font-weight: 600">Rhythm Lab Radio</a>
+<span style="font-size: 12px; color: #55636A">[N] episodes in 2026</span>
+<a href="#" style="font-size: 14px; font-weight: 600">This Bites</a>
+<span style="font-size: 12px; color: #55636A">[N] episodes in 2026</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D9CBAA">
+<span style="font-size: 12px; font-weight: 700; letter-spacing: 0.6px; color: #8E2A17">THE STACKS: SAVED EPISODES</span>
+<div style="display: flex; align-items: center; gap: 8px"><span style="flex: none; width: 92px; font-size: 13px">[Show one]</span><span style="height: 10px; width: 90px; border-radius: 5px; background: #B5371F"></span><span style="font-size: 12px; color: #55636A">[N]</span></div>
+<div style="display: flex; align-items: center; gap: 8px"><span style="flex: none; width: 92px; font-size: 13px">[Show two]</span><span style="height: 10px; width: 62px; border-radius: 5px; background: #B5371F"></span><span style="font-size: 12px; color: #55636A">[N]</span></div>
+<div style="display: flex; align-items: center; gap: 8px"><span style="flex: none; width: 92px; font-size: 13px">[Show three]</span><span style="height: 10px; width: 38px; border-radius: 5px; background: #B5371F"></span><span style="font-size: 12px; color: #55636A">[N]</span></div>
+<span style="font-size: 12px; color: #55636A">Counted by episodes saved</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700">Program log</div>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px">
+<button style="height: 44px; border-radius: 10px; border: 1px solid #D9CBAA; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1F2A2E">Jan</button><button style="height: 44px; border-radius: 10px; border: 1px solid #D9CBAA; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1F2A2E">Feb</button><button style="height: 44px; border-radius: 10px; border: 2px solid #1F2A2E; background: #1F2A2E; font: 600 13px Inter, sans-serif; color: #FFFFFF">Mar</button><button style="height: 44px; border-radius: 10px; border: 1px solid #D9CBAA; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1F2A2E">Apr</button><button style="height: 44px; border-radius: 10px; border: 1px solid #D9CBAA; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1F2A2E">May</button><button style="height: 44px; border-radius: 10px; border: 1px solid #D9CBAA; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1F2A2E">Jun</button>
+<button style="height: 44px; border-radius: 10px; border: 1px solid #D9CBAA; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1F2A2E">Jul</button><button style="height: 44px; border-radius: 10px; border: 1px solid #D9CBAA; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1F2A2E">Aug</button><button style="height: 44px; border-radius: 10px; border: 1px solid #D9CBAA; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1F2A2E">Sep</button><button style="height: 44px; border-radius: 10px; border: 1px solid #D9CBAA; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1F2A2E">Oct</button><button style="height: 44px; border-radius: 10px; border: 1px solid #D9CBAA; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1F2A2E">Nov</button><button style="height: 44px; border-radius: 10px; border: 1px solid #D9CBAA; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #1F2A2E">Dec</button>
+</div>
+<div style="padding: 12px 14px; border-radius: 10px; background: #FFFFFF; border: 1px solid #D9CBAA; font-size: 14px; line-height: 1.5">March: [what was coming in that month, and what came out of it]</div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Library panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F2A2E}a:hover{color:#226168}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; height: 900px; overflow: hidden; background: #DDEBD9; font-family: Inter, system-ui, sans-serif; color: #1F2A2E">
+<div style="position: absolute; inset: 0">
+<dc-import name="Campus" focus="library" layout="left" hint-size="100%,900px"></dc-import>
+</div>
+<div style="position: absolute; top: 24px; left: 32px; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700">Rabbit Hole U</div>
+
+<div style="position: absolute; top: 24px; right: 24px; bottom: 24px; width: min(540px, calc(100% - 48px)); display: flex; flex-direction: column; border-radius: 20px; background: #FBF7EF; border: 2px solid #1F2A2E; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px; background: #226168; color: #FFFFFF">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700">Library</h1>
+<div style="font-size: 14px">[N] repos starred, [N] products upvoted</div>
+</div>
+<a href="Main.dc.html" aria-label="Back to campus" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 22px; background: #FBF7EF; color: #1F2A2E">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+</a>
+</div>
+
+<div style="display: flex; gap: 8px; padding: 16px 24px 0">
+<button style="height: 44px; padding: 0 18px; border-radius: 22px; border: 2px solid #1F2A2E; background: #1F2A2E; color: #FFFFFF; font: 600 14px Inter, sans-serif">Main stacks: GitHub stars</button>
+<button style="height: 44px; padding: 0 18px; border-radius: 22px; border: 2px solid #1F2A2E; background: transparent; color: #1F2A2E; font: 600 14px Inter, sans-serif">Second wing: Product Hunt</button>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 18px; padding: 20px 24px; overflow: auto">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<div style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">Shelf: [Topic one]</div>
+<a href="Registrar.dc.html" style="font-size: 13px; font-weight: 600">Course [CODE 301]</a>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D9CBAA; border-top: 6px solid #2F7F86; text-decoration: none"><span style="font-size: 14px; font-weight: 600">[owner/repo]</span><span style="font-size: 13px; line-height: 1.4; color: #55636A">[One-line description from the repo]</span><span style="font-size: 12px; color: #55636A">Starred [date]</span></a>
+<a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D9CBAA; border-top: 6px solid #2F7F86; text-decoration: none"><span style="font-size: 14px; font-weight: 600">[owner/repo]</span><span style="font-size: 13px; line-height: 1.4; color: #55636A">[One-line description from the repo]</span><span style="font-size: 12px; color: #55636A">Starred [date]</span></a>
+<a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D9CBAA; border-top: 6px solid #2F7F86; text-decoration: none"><span style="font-size: 14px; font-weight: 600">[owner/repo]</span><span style="font-size: 13px; line-height: 1.4; color: #55636A">[One-line description from the repo]</span><span style="font-size: 12px; color: #55636A">Starred [date]</span></a>
+<a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D9CBAA; border-top: 6px solid #2F7F86; text-decoration: none"><span style="font-size: 14px; font-weight: 600">[owner/repo]</span><span style="font-size: 13px; line-height: 1.4; color: #55636A">[One-line description from the repo]</span><span style="font-size: 12px; color: #55636A">Starred [date]</span></a>
+</div>
+<div style="font-size: 13px; color: #55636A">[N] more on this shelf</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<div style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">Shelf: [Topic two]</div>
+<a href="Registrar.dc.html" style="font-size: 13px; font-weight: 600">Course [CODE 210]</a>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D9CBAA; border-top: 6px solid #E0A12B; text-decoration: none"><span style="font-size: 14px; font-weight: 600">[owner/repo]</span><span style="font-size: 13px; line-height: 1.4; color: #55636A">[One-line description from the repo]</span><span style="font-size: 12px; color: #55636A">Starred [date]</span></a>
+<a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D9CBAA; border-top: 6px solid #E0A12B; text-decoration: none"><span style="font-size: 14px; font-weight: 600">[owner/repo]</span><span style="font-size: 13px; line-height: 1.4; color: #55636A">[One-line description from the repo]</span><span style="font-size: 12px; color: #55636A">Starred [date]</span></a>
+</div>
+</div>
+
+<div style="padding: 14px 16px; border-radius: 12px; background: #D6ECEE; font-size: 14px; line-height: 1.5">Shelves follow the course catalog. A star shows up on the reading list of any project it came before.</div>
+</div>
+</div>
+
+<div style="position: absolute; left: 32px; bottom: 28px; display: flex; align-items: center; gap: 10px; width: min(560px, calc(100% - 64px)); padding: 8px; border-radius: 30px; background: #FBF7EF; border: 2px solid #1F2A2E">
+<label for="ask-lib" style="position: absolute; left: -9999px">Ask about this year</label>
+<input id="ask-lib" type="text" placeholder="Ask about this year" style="flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: none; background: transparent; font: 400 15px Inter, sans-serif; color: #1F2A2E; outline: none">
+<a href="Answer.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 22px; background: #1F2A2E; color: #FFFFFF; font-weight: 600; font-size: 15px; text-decoration: none">Ask</a>
+<a href="OnAir.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 22px; background: #D9452B; color: #FFFFFF; font-weight: 700; font-size: 14px; text-decoration: none">ON AIR</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

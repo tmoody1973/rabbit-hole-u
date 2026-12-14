@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Registrar panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F2A2E}a:hover{color:#2E6B4F}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; height: 900px; overflow: hidden; background: #DDEBD9; font-family: Inter, system-ui, sans-serif; color: #1F2A2E">
+<div style="position: absolute; inset: 0">
+<dc-import name="Campus" focus="registrar" layout="left" hint-size="100%,900px"></dc-import>
+</div>
+<div style="position: absolute; top: 24px; left: 32px; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700">Rabbit Hole U</div>
+
+<div style="position: absolute; top: 24px; right: 24px; bottom: 24px; width: min(540px, calc(100% - 48px)); display: flex; flex-direction: column; border-radius: 20px; background: #FBF7EF; border: 2px solid #1F2A2E; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px; background: #2E6B4F; color: #FFFFFF">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700">Registrar</h1>
+<div style="font-size: 14px">Course catalog and transcript</div>
+</div>
+<a href="Main.dc.html" aria-label="Back to campus" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 22px; background: #FBF7EF; color: #1F2A2E">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+</a>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 20px 24px; overflow: auto">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; border-radius: 14px; background: #DDEFE4; border: 2px solid #2E6B4F">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 12px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: #235540">Degree conferred</div>
+<div style="font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 700">[Degree title written from your courses]</div>
+<div style="font-size: 13px; color: #3C4A4F">[N] courses, [N] credits</div>
+</div>
+<a href="Transcript.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 22px; background: #1F2A2E; color: #FFFFFF; font-weight: 600; font-size: 14px; text-decoration: none">Open transcript</a>
+</div>
+
+<div style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">Course catalog</div>
+<div style="font-size: 13px; line-height: 1.5; color: #55636A">Courses are found by grouping everything from every building by topic. Nobody typed these in.</div>
+
+<a href="#" style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D9CBAA; text-decoration: none">
+<span style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px"><span style="font-size: 15px; font-weight: 700">[CODE 301] [Course title]</span><span style="font-size: 13px; font-weight: 600; color: #235540">[N] credits</span></span>
+<span style="font-size: 13px; line-height: 1.4; color: #55636A">[One-line course description]</span>
+<span style="display: flex; flex-wrap: wrap; gap: 6px"><span style="padding: 3px 8px; border-radius: 6px; background: #D6ECEE; font-size: 12px; font-weight: 600">[N] readings</span><span style="padding: 3px 8px; border-radius: 6px; background: #E4DFF6; font-size: 12px; font-weight: 600">[N] lectures</span><span style="padding: 3px 8px; border-radius: 6px; background: #F6DDD3; font-size: 12px; font-weight: 600">[N] lab projects</span></span>
+</a>
+<a href="#" style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D9CBAA; text-decoration: none">
+<span style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px"><span style="font-size: 15px; font-weight: 700">[CODE 210] [Course title]</span><span style="font-size: 13px; font-weight: 600; color: #235540">[N] credits</span></span>
+<span style="font-size: 13px; line-height: 1.4; color: #55636A">[One-line course description]</span>
+<span style="display: flex; flex-wrap: wrap; gap: 6px"><span style="padding: 3px 8px; border-radius: 6px; background: #D6ECEE; font-size: 12px; font-weight: 600">[N] readings</span><span style="padding: 3px 8px; border-radius: 6px; background: #E4DFF6; font-size: 12px; font-weight: 600">[N] lectures</span><span style="padding: 3px 8px; border-radius: 6px; background: #FBE3C4; font-size: 12px; font-weight: 600">[N] episodes</span></span>
+</a>
+<a href="#" style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 12px; background: #FFFFFF; border: 1px solid #D9CBAA; text-decoration: none">
+<span style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px"><span style="font-size: 15px; font-weight: 700">[CODE 150] [Course title]</span><span style="font-size: 13px; font-weight: 600; color: #235540">[N] credits</span></span>
+<span style="font-size: 13px; line-height: 1.4; color: #55636A">[One-line course description]</span>
+<span style="display: flex; flex-wrap: wrap; gap: 6px"><span style="padding: 3px 8px; border-radius: 6px; background: #D6ECEE; font-size: 12px; font-weight: 600">[N] readings</span><span style="padding: 3px 8px; border-radius: 6px; background: #F6DDD3; font-size: 12px; font-weight: 600">[N] lab projects</span></span>
+</a>
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 16px; border-radius: 12px; background: #FFFFFF; border: 1px dashed #B9AA86; text-decoration: none"><span style="font-size: 15px; font-weight: 700">IND 199 Independent study</span><span style="font-size: 13px; color: #55636A">Everything that fit no course</span></a>
+<div style="font-size: 13px; color: #55636A">[N] more courses</div>
+</div>
+</div>
+
+<div style="position: absolute; left: 32px; bottom: 28px; display: flex; align-items: center; gap: 10px; width: min(560px, calc(100% - 64px)); padding: 8px; border-radius: 30px; background: #FBF7EF; border: 2px solid #1F2A2E">
+<label for="ask-reg" style="position: absolute; left: -9999px">Ask about this year</label>
+<input id="ask-reg" type="text" placeholder="Ask about this year" style="flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: none; background: transparent; font: 400 15px Inter, sans-serif; color: #1F2A2E; outline: none">
+<a href="Answer.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 22px; background: #1F2A2E; color: #FFFFFF; font-weight: 600; font-size: 15px; text-decoration: none">Ask</a>
+<a href="OnAir.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 22px; background: #D9452B; color: #FFFFFF; font-weight: 700; font-size: 14px; text-decoration: none">ON AIR</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

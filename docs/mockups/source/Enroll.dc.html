@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Enroll with GitHub</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F2A2E}a:hover{color:#2E6B4F}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; height: 900px; overflow: hidden; background: #DDEBD9; font-family: Inter, system-ui, sans-serif; color: #1F2A2E">
+<div style="position: absolute; inset: 0">
+<dc-import name="Campus" focus="none" layout="center" hint-size="100%,900px"></dc-import>
+</div>
+<div style="position: absolute; inset: 0; background: rgba(31, 42, 46, 0.55)"></div>
+
+<div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px">
+<div style="display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 560px; padding: 32px; border-radius: 24px; background: #FBF7EF; border: 2px solid #1F2A2E">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 700; letter-spacing: -0.5px">Enroll at Rabbit Hole U</h1>
+<div style="font-size: 15px; line-height: 1.5; color: #3C4A4F">Enter a GitHub username. Your public repos and stars from 2026 become a campus and a transcript. No sign-in.</div>
+</div>
+<a href="Main.dc.html" aria-label="Close" style="flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 22px; border: 2px solid #1F2A2E; color: #1F2A2E">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+</a>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="gh-user" style="font-size: 14px; font-weight: 600">GitHub username</label>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<input id="gh-user" type="text" value="[your-username]" style="flex: 1 1 240px; min-width: 0; height: 52px; padding: 0 16px; border-radius: 12px; border: 2px solid #1F2A2E; background: #FFFFFF; font: 500 16px Inter, sans-serif; color: #1F2A2E">
+<button style="height: 52px; padding: 0 24px; border-radius: 12px; border: none; background: #1F2A2E; color: #FFFFFF; font: 600 16px Inter, sans-serif">Enroll</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 0; border-radius: 14px; background: #FFFFFF; border: 1px solid #D9CBAA">
+<div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #E3D6BA">
+<span style="flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 14px; background: #2E6B4F"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+<span style="flex: 1; font-size: 15px; font-weight: 600">Workshop stocked</span><span style="font-size: 13px; color: #55636A">[N] repos from 2026</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #E3D6BA">
+<span style="flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 14px; background: #2E6B4F"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+<span style="flex: 1; font-size: 15px; font-weight: 600">Library shelved</span><span style="font-size: 13px; color: #55636A">[N] stars</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #E3D6BA; background: #FFF3CF">
+<span style="flex: none; width: 28px; height: 28px; box-sizing: border-box; border-radius: 14px; border: 4px solid #E0A12B; border-top-color: #1F2A2E"></span>
+<span style="flex: 1; font-size: 15px; font-weight: 600">Writing your course catalog</span><span style="font-size: 13px; color: #3C4A4F">Grouping by topic</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px">
+<span style="flex: none; width: 28px; height: 28px; box-sizing: border-box; border-radius: 14px; border: 2px dashed #8A9AA0"></span>
+<span style="flex: 1; font-size: 15px; color: #55636A">Issuing your transcript</span><span style="font-size: 13px; color: #55636A">Up next</span>
+</div>
+</div>
+
+<div style="font-size: 13px; line-height: 1.5; color: #55636A">Usually under a minute. The lecture hall, trophy case and studios stay closed for visitors, because those need accounts only the owner can connect. Your campus is kept for seven days.</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

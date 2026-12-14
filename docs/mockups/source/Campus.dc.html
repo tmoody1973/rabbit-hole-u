@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Campus scene</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A red-brick campus around a central yard, with a reservoir, a stadium and a radio tower" style="display: block; width: 100%; height: 900px; background: #DDEBD9; font-family: Inter, system-ui, sans-serif">
+<g style="transform: {{ tx }}">
+<path d="M20 150 Q120 86 250 128 Q336 160 304 250 Q272 332 150 322 Q8 312 20 150 Z" fill="#9CC8E8"></path>
+<path d="M60 190 Q120 150 200 170" fill="none" stroke="#C4E0F3" stroke-width="5" stroke-linecap="round"></path>
+<g fill="none" stroke="#E9E2D0" stroke-width="20" stroke-linecap="round">
+<path d="M640 300 V770"></path><path d="M30 852 H900"></path><path d="M640 770 H900"></path>
+</g>
+<g fill="#E3D6BA" stroke="#CFC2A2" stroke-width="2">
+<rect x="500" y="56" width="104" height="54" rx="6"></rect><rect x="40" y="368" width="96" height="54" rx="6"></rect><rect x="664" y="664" width="104" height="66" rx="6"></rect><rect x="784" y="664" width="92" height="66" rx="6"></rect><rect x="330" y="790" width="112" height="44" rx="6"></rect><rect x="470" y="790" width="124" height="44" rx="6"></rect><rect x="664" y="790" width="200" height="44" rx="6"></rect>
+</g>
+
+<rect x="300" y="350" width="330" height="232" rx="28" fill="#BFDCB4"></rect>
+<g fill="none" stroke="#F1E6CC" stroke-width="13" stroke-linecap="round">
+<path d="M322 372 L608 560"></path><path d="M608 372 L322 560"></path><path d="M465 356 V576"></path><path d="M306 466 H624"></path>
+</g>
+<circle cx="465" cy="466" r="16" fill="#F1E6CC"></circle>
+<g fill="#5FA36A">
+<circle cx="318" cy="368" r="15"></circle><circle cx="612" cy="368" r="15"></circle><circle cx="318" cy="564" r="15"></circle><circle cx="612" cy="564" r="15"></circle><circle cx="290" cy="270" r="17"></circle><circle cx="560" cy="150" r="15"></circle><circle cx="880" cy="470" r="15"></circle><circle cx="300" cy="650" r="17"></circle><circle cx="612" cy="700" r="15"></circle>
+</g>
+
+<g>
+<ellipse cx="490" cy="336" rx="126" ry="12" fill="#9CC492"></ellipse>
+<rect x="474" y="150" width="32" height="76" fill="#FBF3E2" stroke="#D9CBAA" stroke-width="2"></rect>
+<polygon points="468,152 512,152 490,116" fill="#2F7F86"></polygon>
+<circle cx="490" cy="178" r="10" fill="#FFFFFF" stroke="#1F2A2E" stroke-width="2"></circle>
+<path d="M490 172 V178 L495 181" fill="none" stroke="#1F2A2E" stroke-width="2" stroke-linecap="round"></path>
+<rect x="380" y="242" width="220" height="92" rx="6" fill="#B9583F"></rect>
+<polygon points="372,246 608,246 590,216 390,216" fill="#3F4F57"></polygon>
+<rect x="380" y="246" width="220" height="7" fill="#FBF3E2"></rect>
+<polygon points="446,268 534,268 490,246" fill="#FBF3E2" stroke="#D9CBAA" stroke-width="2"></polygon>
+<g fill="#FBF3E2" stroke="#D9CBAA" stroke-width="1.5"><rect x="452" y="268" width="8" height="66"></rect><rect x="474" y="268" width="8" height="66"></rect><rect x="498" y="268" width="8" height="66"></rect><rect x="520" y="268" width="8" height="66"></rect></g>
+<rect x="484" y="296" width="12" height="38" rx="3" fill="#2F7F86"></rect>
+<g fill="#FFE9A8" stroke="#FBF3E2" stroke-width="3"><rect x="394" y="270" width="18" height="26"></rect><rect x="420" y="270" width="18" height="26"></rect><rect x="542" y="270" width="18" height="26"></rect><rect x="568" y="270" width="18" height="26"></rect></g>
+<rect x="360" y="104" width="260" height="246" rx="20" fill="none" stroke="#1F2A2E" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round" opacity="{{ libRing }}"></rect>
+<rect x="446" y="338" width="88" height="26" rx="13" fill="#1F2A2E"></rect>
+<text x="490" y="356" text-anchor="middle" font-size="13" font-weight="600" fill="#FFFFFF">Library</text>
+</g>
+
+<g opacity="{{ lecOp }}">
+<ellipse cx="475" cy="734" rx="132" ry="12" fill="#9CC492"></ellipse>
+<rect x="463" y="590" width="24" height="26" fill="#FBF3E2" stroke="#D9CBAA" stroke-width="2"></rect>
+<path d="M459 592 Q475 566 491 592 Z" fill="#6B5BB5"></path>
+<rect x="360" y="640" width="230" height="92" rx="6" fill="#B9583F"></rect>
+<polygon points="352,644 598,644 580,614 370,614" fill="#3F4F57"></polygon>
+<rect x="360" y="644" width="230" height="7" fill="#FBF3E2"></rect>
+<g fill="#FBF3E2" stroke="#D9CBAA" stroke-width="1.5"><rect x="440" y="664" width="9" height="68"></rect><rect x="462" y="664" width="9" height="68"></rect><rect x="480" y="664" width="9" height="68"></rect><rect x="502" y="664" width="9" height="68"></rect></g>
+<rect x="436" y="656" width="78" height="9" fill="#FBF3E2" stroke="#D9CBAA" stroke-width="1.5"></rect>
+<rect x="470" y="694" width="11" height="38" rx="3" fill="#6B5BB5"></rect>
+<g fill="#FFE9A8" stroke="#FBF3E2" stroke-width="3"><rect x="374" y="668" width="18" height="26"></rect><rect x="402" y="668" width="18" height="26"></rect><rect x="530" y="668" width="18" height="26"></rect><rect x="558" y="668" width="18" height="26"></rect></g>
+<rect x="340" y="556" width="270" height="214" rx="20" fill="none" stroke="#1F2A2E" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round" opacity="{{ lecRing }}"></rect>
+<rect x="420" y="738" width="110" height="26" rx="13" fill="#1F2A2E"></rect>
+<text x="475" y="756" text-anchor="middle" font-size="13" font-weight="600" fill="#FFFFFF">Lecture hall</text>
+</g>
+
+<g>
+<ellipse cx="770" cy="246" rx="98" ry="10" fill="#9CC492"></ellipse>
+<g stroke="#1F2A2E" stroke-width="5" stroke-linecap="round" fill="none">
+<path d="M672 244 V78"></path><path d="M658 244 L672 180 L686 244"></path><path d="M663 212 H681"></path>
+</g>
+<circle cx="672" cy="70" r="9" fill="#D9452B"></circle>
+<g fill="none" stroke="#D9452B" stroke-width="4" stroke-linecap="round" opacity="{{ waveOp }}">
+<path d="M690 54 A26 26 0 0 1 690 88"></path><path d="M703 42 A42 42 0 0 1 703 100"></path><path d="M654 54 A26 26 0 0 0 654 88"></path>
+</g>
+<rect x="690" y="176" width="160" height="68" rx="6" fill="#B9583F"></rect>
+<rect x="684" y="164" width="172" height="14" rx="3" fill="#3F4F57"></rect>
+<rect x="690" y="178" width="160" height="6" fill="#FBF3E2"></rect>
+<rect x="728" y="190" width="84" height="24" rx="6" fill="#1F2A2E"></rect>
+<text x="770" y="207" text-anchor="middle" font-size="12" font-weight="700" fill="#FFD27A">ON AIR</text>
+<rect x="762" y="220" width="16" height="24" rx="3" fill="#D9452B"></rect>
+<g fill="#FFE9A8" stroke="#FBF3E2" stroke-width="3"><rect x="700" y="214" width="18" height="22"></rect><rect x="822" y="214" width="18" height="22"></rect></g>
+<rect x="650" y="34" width="216" height="248" rx="20" fill="none" stroke="#1F2A2E" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round" opacity="{{ staRing }}"></rect>
+<rect x="712" y="250" width="116" height="26" rx="13" fill="#1F2A2E"></rect>
+<text x="770" y="268" text-anchor="middle" font-size="13" font-weight="600" fill="#FFFFFF">Radio station</text>
+</g>
+
+<g>
+<ellipse cx="775" cy="406" rx="108" ry="10" fill="#9CC492"></ellipse>
+<rect x="680" y="328" width="190" height="78" rx="6" fill="#A8482F"></rect>
+<polygon points="674,332 674,300 722,332 722,300 770,332 770,300 818,332 818,300 876,332" fill="#3F4F57"></polygon>
+<rect x="694" y="346" width="78" height="44" rx="3" fill="#FFE9A8" stroke="#FBF3E2" stroke-width="3"></rect>
+<g stroke="#FBF3E2" stroke-width="2"><path d="M720 346 V390"></path><path d="M746 346 V390"></path></g>
+<circle cx="826" cy="366" r="18" fill="none" stroke="#FBF3E2" stroke-width="8" stroke-dasharray="8 6"></circle>
+<circle cx="826" cy="366" r="6" fill="#FBF3E2"></circle>
+<rect x="786" y="376" width="14" height="30" rx="3" fill="#FBF3E2"></rect>
+<rect x="662" y="286" width="224" height="158" rx="20" fill="none" stroke="#1F2A2E" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round" opacity="{{ wsRing }}"></rect>
+<rect x="726" y="412" width="98" height="26" rx="13" fill="#1F2A2E"></rect>
+<text x="775" y="430" text-anchor="middle" font-size="13" font-weight="600" fill="#FFFFFF">Workshop</text>
+</g>
+
+<g>
+<g fill="#FBF3E2" stroke="#D9CBAA" stroke-width="2"><rect x="622" y="452" width="9" height="26"></rect><rect x="649" y="452" width="9" height="26"></rect></g>
+<path d="M622 452 Q640 432 658 452" fill="none" stroke="#1F2A2E" stroke-width="4" stroke-linecap="round"></path>
+<ellipse cx="760" cy="590" rx="106" ry="10" fill="#9CC492"></ellipse>
+<path d="M756 486 V452" stroke="#1F2A2E" stroke-width="3"></path>
+<polygon points="757,452 782,459 757,466" fill="#2E6B4F"></polygon>
+<rect x="666" y="510" width="188" height="80" rx="6" fill="#B9583F"></rect>
+<polygon points="658,514 862,514 846,486 674,486" fill="#3F4F57"></polygon>
+<rect x="666" y="514" width="188" height="7" fill="#FBF3E2"></rect>
+<rect x="752" y="552" width="16" height="38" rx="3" fill="#2E6B4F"></rect>
+<g fill="#FFE9A8" stroke="#FBF3E2" stroke-width="3"><rect x="680" y="534" width="18" height="26"></rect><rect x="708" y="534" width="18" height="26"></rect><rect x="794" y="534" width="18" height="26"></rect><rect x="822" y="534" width="18" height="26"></rect></g>
+<rect x="650" y="440" width="220" height="190" rx="20" fill="none" stroke="#1F2A2E" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round" opacity="{{ regRing }}"></rect>
+<rect x="714" y="596" width="92" height="26" rx="13" fill="#1F2A2E"></rect>
+<text x="760" y="614" text-anchor="middle" font-size="13" font-weight="600" fill="#FFFFFF">Registrar</text>
+</g>
+
+<g opacity="{{ troOp }}">
+<ellipse cx="190" cy="708" rx="142" ry="72" fill="#B9583F"></ellipse>
+<ellipse cx="190" cy="708" rx="112" ry="48" fill="#6FB27A"></ellipse>
+<g stroke="#D7EBD0" stroke-width="2"><path d="M150 664 V752"></path><path d="M190 660 V756"></path><path d="M230 664 V752"></path></g>
+<path d="M62 500 Q165 436 268 500 Z" fill="#3F4F57"></path>
+<rect x="70" y="496" width="190" height="78" rx="6" fill="#B9583F"></rect>
+<rect x="70" y="496" width="190" height="7" fill="#FBF3E2"></rect>
+<rect x="152" y="514" width="26" height="26" rx="8" fill="#E0A12B"></rect>
+<rect x="161" y="540" width="8" height="10" fill="#E0A12B"></rect>
+<rect x="150" y="550" width="30" height="6" rx="2" fill="#B8860B"></rect>
+<g fill="#FFE9A8" stroke="#FBF3E2" stroke-width="3"><rect x="86" y="520" width="18" height="26"></rect><rect x="114" y="520" width="18" height="26"></rect><rect x="198" y="520" width="18" height="26"></rect><rect x="226" y="520" width="18" height="26"></rect></g>
+<rect x="34" y="440" width="312" height="350" rx="20" fill="none" stroke="#1F2A2E" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round" opacity="{{ troRing }}"></rect>
+<rect x="113" y="580" width="104" height="26" rx="13" fill="#1F2A2E"></rect>
+<text x="165" y="598" text-anchor="middle" font-size="13" font-weight="600" fill="#FFFFFF">Trophy case</text>
+</g>
+
+<g>
+<circle cx="545" cy="412" r="7" fill="#1F2A2E"></circle><rect x="538" y="420" width="14" height="20" rx="6" fill="#D9452B"></rect>
+<circle cx="352" cy="436" r="7" fill="#1F2A2E"></circle><rect x="345" y="444" width="14" height="20" rx="6" fill="#2F7F86"></rect>
+<circle cx="566" cy="522" r="7" fill="#1F2A2E"></circle><rect x="559" y="530" width="14" height="20" rx="6" fill="#E0A12B"></rect>
+<circle cx="640" cy="690" r="7" fill="#1F2A2E"></circle><rect x="633" y="698" width="14" height="20" rx="6" fill="#6B5BB5"></rect>
+</g>
+
+<g transform="translate(402,520)">
+<ellipse cx="0" cy="2" rx="24" ry="6" fill="#9CC492"></ellipse>
+<rect x="-13" y="-94" width="10" height="34" rx="5" fill="#FFF6E5" stroke="#D9CBAA" stroke-width="2"></rect>
+<rect x="3" y="-90" width="10" height="28" rx="5" fill="#FFF6E5" stroke="#D9CBAA" stroke-width="2"></rect>
+<rect x="-10.5" y="-90" width="5" height="24" rx="2.5" fill="#F4B8B0"></rect>
+<rect x="5.5" y="-84" width="5" height="18" rx="2.5" fill="#F4B8B0"></rect>
+<path d="M5 -88 L19 -99 L24 -91 L12 -82 Z" fill="#FFF6E5" stroke="#D9CBAA" stroke-width="2" stroke-linejoin="round"></path>
+<ellipse cx="-8" cy="-2" rx="8" ry="5" fill="#FFF6E5" stroke="#D9CBAA" stroke-width="2"></ellipse>
+<ellipse cx="8" cy="-2" rx="8" ry="5" fill="#FFF6E5" stroke="#D9CBAA" stroke-width="2"></ellipse>
+<path d="M13 -26 L27 -44" fill="none" stroke="#FFF6E5" stroke-width="8" stroke-linecap="round"></path>
+<rect x="-17" y="-36" width="34" height="32" rx="13" fill="#2F7F86"></rect>
+<rect x="-7" y="-25" width="14" height="10" rx="4" fill="#FFF6E5"></rect>
+<circle cx="0" cy="-50" r="19" fill="#FFF6E5" stroke="#D9CBAA" stroke-width="2"></circle>
+<circle cx="-7" cy="-52" r="2.4" fill="#1F2A2E"></circle><circle cx="7" cy="-52" r="2.4" fill="#1F2A2E"></circle>
+<ellipse cx="0" cy="-45" rx="3" ry="2" fill="#E58A8A"></ellipse>
+<circle cx="-12" cy="-45" r="3.5" fill="#F4B8B0"></circle><circle cx="12" cy="-45" r="3.5" fill="#F4B8B0"></circle>
+<ellipse cx="1" cy="-69" rx="6" ry="3.5" fill="#FFF6E5" stroke="#D9CBAA" stroke-width="2"></ellipse>
+<path d="M-15 -34 Q0 -25 15 -34" fill="none" stroke="#E8DCC0" stroke-width="5" stroke-linecap="round"></path>
+<rect x="-23" y="-41" width="10" height="14" rx="4" fill="#FFF6E5" stroke="#1F2A2E" stroke-width="2"></rect><rect x="13" y="-41" width="10" height="14" rx="4" fill="#FFF6E5" stroke="#1F2A2E" stroke-width="2"></rect>
+<circle cx="-18" cy="-34" r="2.5" fill="#2F7F86"></circle><circle cx="18" cy="-34" r="2.5" fill="#2F7F86"></circle>
+<g opacity="{{ greetOp }}">
+<path d="M-34 -70 L-46 -78 L-46 -64 Z" fill="#FBF7EF" stroke="#1F2A2E" stroke-width="2" stroke-linejoin="round"></path>
+<rect x="-246" y="-112" width="202" height="46" rx="14" fill="#FBF7EF" stroke="#1F2A2E" stroke-width="2"></rect>
+<text x="-232" y="-84" font-size="14" font-weight="600" fill="#1F2A2E">Hi, I'm Tabs. Follow me.</text>
+</g>
+</g>
+</g>
+</svg>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"focus":{"editor":"enum","options":["none","workshop","library","lecture","trophy","station","registrar"],"default":"none"},"visitor":{"editor":"boolean","default":false},"layout":{"editor":"enum","options":["center","left"],"default":"center"},"greet":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const f = this.props.focus ?? 'none';
+const v = this.props.visitor === true || this.props.visitor === 'true';
+const r = (n) => (f === n ? 1 : 0);
+return {
+tx: (this.props.layout ?? 'center') === 'left' ? 'translate(0px, 0px)' : 'translate(260px, 0px)',
+wsRing: r('workshop'), libRing: r('library'), lecRing: r('lecture'), troRing: r('trophy'), staRing: r('station'), regRing: r('registrar'),
+lecOp: v ? 0.35 : 1, troOp: v ? 0.35 : 1,
+waveOp: f === 'station' ? 1 : 0.35,
+greetOp: (this.props.greet === true || this.props.greet === 'true') ? 1 : 0
+};
+}
+}
+</script>
+</body>
+</html>

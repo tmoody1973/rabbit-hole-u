@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Visitor campus</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F2A2E}a:hover{color:#2E6B4F}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; height: 900px; overflow: hidden; background: #DDEBD9; font-family: Inter, system-ui, sans-serif; color: #1F2A2E">
+<div style="position: absolute; inset: 0">
+<dc-import name="Campus" focus="none" layout="center" visitor="{{ isVisitor }}" hint-size="100%,900px"></dc-import>
+</div>
+
+<div style="position: absolute; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 24px 32px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 700; letter-spacing: -0.5px">Rabbit Hole U</h1>
+<div style="font-size: 15px; color: #3C4A4F">[your-username] campus, Class of 2026</div>
+</div>
+<div style="display: flex; gap: 12px">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 22px; border: 2px solid #1F2A2E; background: #FBF7EF; font-weight: 600; font-size: 15px; text-decoration: none">Back to Tarik's campus</a>
+<a href="Transcript.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 20px; border-radius: 22px; background: #1F2A2E; color: #FFFFFF; font-weight: 600; font-size: 15px; text-decoration: none">Your transcript</a>
+</div>
+</div>
+
+<div style="position: absolute; left: 32px; top: 120px; width: 290px; display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 16px; background: #FBF7EF; border: 2px solid #1F2A2E">
+<div style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">You're enrolled</div>
+<div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-weight: 600">Workshop</span><span>[N] projects</span></div>
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-weight: 600">Library</span><span>[N] stars</span></div>
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-weight: 600">Registrar</span><span>[N] courses</span></div>
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-weight: 600">Radio station</span><span>Request line open</span></div>
+</div>
+<div style="height: 1px; background: #E3D6BA"></div>
+<div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #55636A">
+<div style="display: flex; align-items: center; justify-content: space-between"><span>Lecture hall</span><span>Not enrolled</span></div>
+<div style="display: flex; align-items: center; justify-content: space-between"><span>Trophy case</span><span>Not enrolled</span></div>
+<div style="display: flex; align-items: center; justify-content: space-between"><span>Studios and record wall</span><span>Off the air</span></div>
+</div>
+<div style="font-size: 13px; line-height: 1.5; color: #55636A">Dim buildings need YouTube, Devpost and music accounts, which only the owner's campus connects.</div>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 28px; display: flex; justify-content: center; padding: 0 32px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; max-width: 760px; padding: 10px; border-radius: 34px; background: #FBF7EF; border: 2px solid #1F2A2E">
+<label for="ask-vis" style="position: absolute; left: -9999px">Ask about your year</label>
+<input id="ask-vis" type="text" placeholder="Ask about your year, e.g. what was I into in the spring?" style="flex: 1 1 320px; min-width: 0; height: 48px; padding: 0 18px; border: none; background: transparent; font: 400 16px Inter, sans-serif; color: #1F2A2E; outline: none">
+<a href="Answer.dc.html" style="display: inline-flex; align-items: center; height: 48px; padding: 0 22px; border-radius: 24px; background: #1F2A2E; color: #FFFFFF; font-weight: 600; font-size: 15px; text-decoration: none">Ask</a>
+<a href="OnAir.dc.html" style="display: inline-flex; align-items: center; height: 48px; padding: 0 20px; border-radius: 24px; background: #D9452B; color: #FFFFFF; font-weight: 700; font-size: 15px; text-decoration: none">ON AIR</a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return { isVisitor: true };
+}
+}
+</script>
+</body>
+</html>

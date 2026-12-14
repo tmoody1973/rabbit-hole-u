@@ -1,0 +1,32 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-12-12T11:25:00Z"},
+  "title": "Rabbit Hole U mockups",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 900, "title": "01 Campus home", "expand": "fill"},
+    "Workshop.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 900, "title": "02 Workshop", "expand": "fill"},
+    "Library.dc.html": {"x": 3040, "y": 0, "w": 1440, "h": 900, "title": "03 Library", "expand": "fill"},
+    "LectureHall.dc.html": {"x": 4560, "y": 0, "w": 1440, "h": 900, "title": "04 Lecture hall", "expand": "fill"},
+    "TrophyCase.dc.html": {"x": 0, "y": 1020, "w": 1440, "h": 900, "title": "05 Trophy case", "expand": "fill"},
+    "Registrar.dc.html": {"x": 1520, "y": 1020, "w": 1440, "h": 900, "title": "06 Registrar", "expand": "fill"},
+    "Transcript.dc.html": {"x": 3040, "y": 1020, "w": 1440, "h": 1180, "title": "07 Transcript (shared link)", "expand": "fill"},
+    "Station.dc.html": {"x": 4560, "y": 1020, "w": 1440, "h": 900, "title": "08 Radio station", "expand": "fill"},
+    "Countdown.dc.html": {"x": 0, "y": 2320, "w": 1440, "h": 900, "title": "09 Countdown playing", "expand": "fill"},
+    "Answer.dc.html": {"x": 1520, "y": 2320, "w": 1440, "h": 900, "title": "10 Typed question, generated page", "expand": "fill"},
+    "OnAir.dc.html": {"x": 3040, "y": 2320, "w": 1440, "h": 900, "title": "11 On air (voice)", "expand": "fill"},
+    "Enroll.dc.html": {"x": 4560, "y": 2320, "w": 1440, "h": 900, "title": "12 Enroll with GitHub", "expand": "fill"},
+    "Visitor.dc.html": {"x": 0, "y": 3340, "w": 1440, "h": 900, "title": "13 Visitor campus", "expand": "fill"},
+    "Phone.dc.html": {"x": 1520, "y": 3340, "w": 390, "h": 844, "title": "14 Phone: campus home"},
+    "PhoneLecture.dc.html": {"x": 1990, "y": 3340, "w": 390, "h": 844, "title": "15 Phone: video and podcast players"},
+    "Campus.dc.html": {"x": 2460, "y": 3340, "w": 1440, "h": 900, "title": "Component: campus scene"},
+    "Tabs.dc.html": {"x": 4560, "y": 3340, "w": 820, "h": 900, "title": "Mascot: Tabs"}
+  },
+  "order": ["Main.dc.html", "Workshop.dc.html", "Library.dc.html", "LectureHall.dc.html", "TrophyCase.dc.html", "Registrar.dc.html", "Transcript.dc.html", "Station.dc.html", "Countdown.dc.html", "Answer.dc.html", "OnAir.dc.html", "Enroll.dc.html", "Visitor.dc.html", "Phone.dc.html", "PhoneLecture.dc.html", "Campus.dc.html", "Tabs.dc.html"],
+  "notes": {
+    "title": {"x": 0, "y": -330, "text": "Rabbit Hole U: every screen", "kind": "title1", "maxW": 6000},
+    "sample": {"x": 3980, "y": 3340, "w": 420, "text": "Project and show names are real. Counts, dates, course names and songs are placeholders until the ingest scripts run. The campus is a flat stand-in for the 3D scene; final buildings come from Meshy.", "fill": "orange"}
+  },
+  "designSystems": []
+}
