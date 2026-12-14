@@ -55,3 +55,19 @@ Path chosen: four providers. Outside examiner uses `@openrouter/sdk`. Seats run 
 ## Rhythm Lab full playlists (2026-12-14)
 
 Tarik supplied `rhythm_lab_2026_playlists.json` / `.csv` and `stats.json` (copied to `ingest/out/`, gitignored). Recomputed from the CSV: 39 shows, 1,101 plays, 1,034 distinct `track_id`s, 638 new to the show. The Wrapped page says 1,038 distinct tracks (likely counted by artist + title, not track id). `stats.json` is older (38 shows, 1,069 plays): it predates the Dec 4 show, so the app computes from the playlists, not `stats.json`. Each show's `drive_url` Google Doc returns 401 signed out; those links are never stored or shown.
+
+| Date | Item | Task | Credits | Balance after |
+| --- | --- | --- | --- | --- |
+| 2026-12-14 | Concept redraws from campus-target crops (nano-banana image-to-image, 3 each): workshop, station, registrar, trophy case, lecture hall | 01a275fc-c910…, -d6f4…, -e85a…, -f6d0…, 01a275fd-03f0… | 15 | 362 |
+| 2026-12-14 | Image to 3D (t3-preview, 8,000 tri, n1 texture, 20 each): workshop, station, registrar, trophy case, lecture hall | 01a27600-5b79…, -629b…, -69f9…, -705e…, -758a… | 100 | 262 |
+| 2026-12-14 | Workshop retry 1 of 2, same input (sawtooth roof read as broken) | 01a27603-e97c… | 20 | 242 |
+
+Accept check, 2026-12-14 (front and back views side by side with the library, `docs/mockups/meshy-review-buildings.png`): station, registrar, trophy case and lecture hall pass (one mesh each, 7,352–9,436 triangles; trophy case gets decimated to about 8,000 at compression). Workshop fails twice: the sawtooth roof comes out as open frames. Third try waits on Tarik. Colour weight: the new four read browner than the library's red walls and navy roof.
+| 2026-12-14 | Workshop concept redraw with plain pitched roof + skylights (nano-banana) | 01a27605-e0fd… | 3 | 239 |
+| 2026-12-14 | Workshop try 3 from solid-roof concept (passes accept check: one mesh, 8,403 tri, solid roof both sides) | 01a27607-f44b… | 20 | 219 |
+| 2026-12-14 | Concepts styled from workshop-v2 (nano-banana, 3 each): bookstore, student (T-pose), cap, tote, mortarboard | 01a2760c-bd9f…, -d21b…, -dd37…, -e934…, -f6fb… | 15 | 204 |
+| 2026-12-14 | Image to 3D: bookstore (8,000 cap), cap, tote, mortarboard (1,500 cap), 20 each | 01a27612-1d68…, -291a…, -2f32…, -338c… | 80 | — |
+| 2026-12-14 | Student, t2.5 T-pose 4,000 tri + n1 texture | 01a27612-2212… | 15 | — |
+| 2026-12-14 | Student rig check, rig (Mixamo skeleton, walk included), Agree Gesture as the nod (action 25) | 01a27614-08d4…, -2f05…, -7259… | 9 | 100 |
+
+Accept check, 2026-12-14: bookstore (7,581 tri), student (4,166), cap (1,603), tote (1,904), mortarboard (1,704) all one mesh and read correctly; props trimmed to ~1,500 at compression; bookstore bottom face z-fights at y=0 (fix at compression). Radio tower and the six small props are built in code (Tarik, 13:33). Meshy work for Task 15 is complete; 100 credits left.

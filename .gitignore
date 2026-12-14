@@ -14,3 +14,9 @@ ingest/out/
 .superpowers/
 test-results/
 playwright-report/
+
+# Meshy rejects and intermediates (kept locally, not shipped)
+assets/models/raw/*-rejected.glb
+assets/models/raw/student.glb
+assets/models/raw/student-rigged.glb
+assets/concepts/crops/
