@@ -31,6 +31,16 @@ describe("voice-token", () => {
     expect(body.session.audio.input.transcription.prompt).toMatch(/Tarik.*Rhythm Lab.*WRHU.*Rabbit Hole U/);
   });
 
+  it("is campus-neutral: the tool and the host speak of the 2026 year on screen, never one person's", async () => {
+    const f = okFetch();
+    await mintVoiceToken({ db, fetchFn: f, env: { OPENAI_REALTIME_KEY: "sk-test" } });
+    const s = JSON.parse(f.mock.calls[0][1]!.body as string).session;
+    expect(s.tools[0].description).toContain("the 2026 year being shown on screen");
+    expect(s.instructions).toContain("the host only knows what the lookup tool returns");
+    expect(s.instructions).toContain("late-night DJ of WRHU");
+    expect(`${s.tools[0].description} ${s.instructions}`).not.toMatch(/Tarik/);
+  });
+
   it("503s with no key and never calls OpenAI", async () => {
     const f = okFetch();
     const r = await mintVoiceToken({ db, fetchFn: f, env: {} });

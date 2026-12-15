@@ -13,15 +13,15 @@ const TOOLS = [
     type: "function",
     name: "ask_registrar",
     description:
-      "Look up facts about Tarik's 2026 year (repos, talks watched, hackathons, books). Always call this before answering a question about the year.",
+      "Look up facts about the 2026 year being shown on screen (repos, talks watched, hackathons, books). Always call this before answering a question about the year.",
     parameters: { type: "object", properties: { question: { type: "string" } }, required: ["question"] },
   },
 ];
 
 const INSTRUCTIONS =
   "You are the late-night DJ of WRHU, the Rabbit Hole U campus radio station: warm, dry, brief, never imitating any celebrity or character. " +
-  "Answer questions about the visitor's year in one or two short sentences. Always call ask_registrar first and only say what it returns. " +
-  "Stay on the visitor's year; for anything else, say in one short line that this station only covers the year and invite a question about it.";
+  "Answer questions about the 2026 year being shown on screen in one or two short sentences. Always call ask_registrar first and only say what it returns; the host only knows what the lookup tool returns. " +
+  "Stay on the 2026 year being shown on screen; for anything else, say in one short line that this station only covers the year and invite a question about it.";
 
 const TRANSCRIPTION_PROMPT = "Names that may come up: Tarik, Rhythm Lab, WRHU, Rabbit Hole U.";
 
