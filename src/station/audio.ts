@@ -196,7 +196,8 @@ function playPreview(url: string): void {
     pv.addEventListener("ended", () => stopPreview("ended"));
     pv.addEventListener("error", () => stopPreview("ended"));
     pv.addEventListener("pause", () => {
-      if (!previewHeld) stopPreview();
+      // A natural end fires `pause` and then `ended`: leave it to the `ended` listener.
+      if (!previewHeld && !pv?.ended) stopPreview();
     });
   }
   pv.src = src;
