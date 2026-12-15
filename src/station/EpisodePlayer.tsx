@@ -1,4 +1,4 @@
-import { safeUrl } from "../openui/safeUrl";
+import { safeEpisodeUrl, safeUrl } from "../openui/safeUrl";
 import type { Item } from "../shared/types";
 import { RATES, clock, setRate, useAudio, type AudioSource, type Rate } from "./audio";
 
@@ -6,8 +6,8 @@ const BTN = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-f
 
 /** The playable source for an episode item, or null when its feed gave no direct audio file (then it is a link-out). */
 export function episodeSource(item: Pick<Item, "title" | "meta">): AudioSource | null {
-  const src = item.meta.audio_url ?? item.meta.audioUrl;
-  if (typeof src !== "string") return null;
+  const src = safeEpisodeUrl(item.meta.audio_url ?? item.meta.audioUrl);
+  if (!src) return null; // no file, or a host we will not play from: the card links out instead
   const show = typeof item.meta.show === "string" ? item.meta.show : undefined;
   return { src, title: item.title, artist: show };
 }

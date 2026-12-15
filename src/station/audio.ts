@@ -2,7 +2,7 @@
 // buildings never restarts it. Anything else that makes sound (a lecture, a song preview, the voice) ducks it:
 // pause, remember the second, resume when every duck is released.
 import { useMemo, useSyncExternalStore } from "react";
-import { safeMediaUrl } from "../openui/safeUrl";
+import { safeEpisodeUrl, safeMediaUrl } from "../openui/safeUrl";
 import { audio as seam, setAudioController } from "../shared/audio";
 
 export const RATES = [0.75, 1, 1.25, 1.5, 2] as const;
@@ -91,9 +91,9 @@ function mediaSession(source: AudioSource): void {
 }
 
 // ---- transport ----
-/** Start (or continue) an episode. False when the URL is not an https audio file on an allowed host. */
+/** Start (or continue) an episode. False when the URL is not an https audio file on an allowed episode host. */
 export function play(source: AudioSource): boolean {
-  const src = safeMediaUrl(source.src);
+  const src = safeEpisodeUrl(source.src);
   if (!src) {
     emit({ error: "That audio source isn't allowed." });
     return false;
