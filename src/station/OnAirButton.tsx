@@ -12,7 +12,7 @@ export interface OnAirButtonProps {
   className?: string;
 }
 
-const PLACE = "pointer-events-auto fixed right-4 bottom-6 z-30 md:bottom-4";
+const PLACE = "pointer-events-auto fixed right-16 bottom-6 z-30 md:bottom-4";
 
 /**
  * ON AIR toggle (S2, M11). A click starts a voice session; a second click, or three minutes, ends it. The click
@@ -63,10 +63,10 @@ export function OnAirButton({ placement = "fixed", className = "" }: OnAirButton
         aria-pressed={status.state === "live"}
         aria-label={busy ? "Go off air" : "Go on air"}
         onClick={toggle}
-        className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-ink px-4 text-sm font-bold shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 ${busy ? "bg-red text-paper" : "bg-paper text-ink hover:bg-ink/5"}`}
+        className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 px-5 text-sm font-bold shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 border-red bg-red text-paper hover:brightness-110`}
       >
-        <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${busy ? "animate-pulse bg-paper" : "bg-red"}`} />
-        <span className="tabular-nums">{label}</span>
+        <span aria-hidden className={`h-2.5 w-2.5 rounded-full bg-paper ${busy ? "motion-safe:animate-pulse" : ""}`} />
+        <span className="tracking-wide tabular-nums">{label}</span>
       </button>
       <p
         role={status.state === "error" ? "alert" : "status"}
