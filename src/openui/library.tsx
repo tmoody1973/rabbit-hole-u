@@ -22,6 +22,8 @@ const SOURCE_BADGE: Record<Source, { label: string; cls: string }> = {
   own_podcast: { label: "Podcast", cls: "bg-gold/25 text-slate" },
   apple_purchase: { label: "Purchase", cls: "bg-slate/15 text-slate" },
   rhythm_lab: { label: "Rhythm Lab", cls: "bg-violet/15 text-violet" },
+  mixcloud_episode: { label: "Mix", cls: "bg-violet/15 text-violet" },
+  spotify_artist: { label: "Artist", cls: "bg-gold/25 text-slate" },
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

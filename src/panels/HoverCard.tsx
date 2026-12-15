@@ -10,7 +10,7 @@ type Info = Partial<Record<BuildingId, CampusPayload["buildings"][BuildingId]>>;
 /** The noun after the count, matching the header pills on the campus mockup. */
 const NOUN: Record<BuildingId, string> = {
   workshop: "shipped", library: "starred", lecture_hall: "lectures", station: "episodes",
-  trophy_case: "wins", registrar: "courses", bookstore: "products",
+  trophy_case: "entries", registrar: "courses", bookstore: "products",
 };
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });

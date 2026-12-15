@@ -3,7 +3,8 @@ export type BuildingId =
 
 export type Source =
   | "github_repo" | "github_star" | "youtube" | "devpost" | "audible"
-  | "spotify_episode" | "spotify_track" | "own_podcast" | "apple_purchase" | "rhythm_lab";
+  | "spotify_episode" | "spotify_track" | "own_podcast" | "apple_purchase" | "rhythm_lab"
+  | "mixcloud_episode" | "spotify_artist";
 
 export interface Item {
   id: string;

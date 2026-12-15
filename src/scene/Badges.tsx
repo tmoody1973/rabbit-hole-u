@@ -24,11 +24,11 @@ const textOn = (hex: string) => {
  * opened, plus "[N] wins" above the trophy case roof. Plain DOM over the canvas (see `BadgeProjector`), so they stay
  * the same size at every orbit zoom. Hidden in first person. Decorative: the building buttons carry the names.
  */
-export function BadgeLabels({ counts, bars }: { counts?: Partial<Record<BuildingId, number>>; bars?: Partial<Record<BuildingId, number>> }) {
+export function BadgeLabels({ counts, bars, wins: winsProp }: { counts?: Partial<Record<BuildingId, number>>; bars?: Partial<Record<BuildingId, number>>; wins?: number }) {
   const view = useApp((s) => s.view);
   const visited = useApp((s) => s.visited);
   if (view === "first") return null;
-  const wins = counts?.trophy_case ?? 0;
+  const wins = winsProp ?? 0; // the winners, not the building's entry count (27 entries, 3 wins)
   return (
     <div aria-hidden="true" data-badges className="pointer-events-none fixed inset-0 z-[5] overflow-hidden">
       {IDS.map((id) => {

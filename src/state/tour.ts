@@ -33,7 +33,7 @@ export const STRIP: { id: BuildingId; noun: string }[] = [
   { id: "library", noun: "starred" },
   { id: "lecture_hall", noun: "lectures" },
   { id: "station", noun: "episodes" },
-  { id: "trophy_case", noun: "wins" },
+  { id: "trophy_case", noun: "entries" },
   { id: "registrar", noun: "courses" },
 ];
 

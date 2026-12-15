@@ -7,6 +7,7 @@ import { z } from "zod";
 const SOURCES = [
   "github_repo", "github_star", "youtube", "devpost", "audible",
   "spotify_episode", "spotify_track", "own_podcast", "apple_purchase", "rhythm_lab",
+  "mixcloud_episode", "spotify_artist",
 ] as const;
 const BUILDINGS = [
   "workshop", "library", "lecture_hall", "trophy_case", "station", "registrar", "bookstore",

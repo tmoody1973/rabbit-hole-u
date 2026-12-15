@@ -8,6 +8,7 @@ export type Hit = { id: number; itemId: string; position: number; body: string; 
 const SOURCES: Source[] = [
   "github_repo", "github_star", "youtube", "devpost", "audible",
   "spotify_episode", "spotify_track", "own_podcast", "apple_purchase", "rhythm_lab",
+  "mixcloud_episode", "spotify_artist",
 ];
 /** Explicit /api/ask scope: every Source key as-is, plus "lectures" (the Lecture Hall shows YouTube). Scope wins over the classifier's source cues. */
 export const ASK_SCOPES: Record<string, Source[]> = {

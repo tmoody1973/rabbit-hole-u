@@ -22,7 +22,7 @@ const NOUN: Partial<Record<BuildingId, string>> = {
   lecture_hall: "lectures",
   workshop: "projects",
   station: "episodes",
-  trophy_case: "wins",
+  trophy_case: "entries",
   registrar: "courses",
   bookstore: "purchases",
 };
