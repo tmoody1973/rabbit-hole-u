@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PANELS } from "../../src/panels/registry";
+import { BuildingPanel, PANELS } from "../../src/panels/registry";
 import { StationPanel } from "../../src/panels/StationPanel";
 import type { AskResponse, CampusPayload } from "../../src/shared/api";
 import type { BuildingId, Item, Source } from "../../src/shared/types";
-import { resetStore } from "../../src/state/store";
+import { resetStore, select, setCampus } from "../../src/state/store";
 import { resetAudio } from "../../src/station/audio";
 import { STARTERS } from "../../src/station/stationData";
 import { getCountdownRequest } from "../../src/station/countdownSignal";
@@ -185,6 +185,22 @@ describe("Studio A request line (S1, N4, U9)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ask" }));
     await waitFor(() => expect(screen.getByText("brand new q")).toBeTruthy());
     expect(screen.getByText("new top")).toBeTruthy();
+  });
+
+  it("M6: moving to another campus resets the station's request lists even when the panel stays mounted", async () => {
+    const a = payload([], { requests: { top: [{ question: "owner top", n: 3 }], last5: [] } });
+    const b = payload([], { requests: { top: [{ question: "visitor top", n: 1 }], last5: [] } });
+    api.getCampus.mockResolvedValue({ data: a });
+    act(() => select("station"));
+    const { rerender } = render(<BuildingPanel state={{ status: "data", data: a }} />);
+    expect(screen.getByText("owner top")).toBeTruthy();
+    act(() => {
+      setCampus("v_abc", "abc"); // closes the panel...
+      select("station"); // ...and the same batch reopens it, so React keeps the instance
+      rerender(<BuildingPanel state={{ status: "data", data: b }} />);
+    });
+    expect(screen.getByText("visitor top")).toBeTruthy();
+    expect(screen.queryByText("owner top")).toBeNull();
   });
 
   it("a repeated question is tagged from the stacks", async () => {

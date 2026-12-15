@@ -32,6 +32,7 @@ export const PANELS: Partial<Record<BuildingId, ComponentType<PanelProps>>> = {
 export function BuildingPanel({ state }: { state: RequestState<CampusPayload> }) {
   const selected = useApp((s) => s.selected);
   const visitor = useIsVisitorCampus();
+  const campusId = useApp((s) => s.campus.id);
   if (!selected) return null;
   const close = () => select(null);
   // The shop holds no year data, so it opens even while the campus payload loads or fails.
@@ -47,7 +48,7 @@ export function BuildingPanel({ state }: { state: RequestState<CampusPayload> })
     );
   }
   const Panel = PANELS[selected];
-  if (state.status === "data" && Panel) return <Panel data={state.data} onClose={close} />;
+  if (state.status === "data" && Panel) return <Panel key={campusId} data={state.data} onClose={close} />; // keyed so a campus switch resets panel state (M6)
   return (
     <Shell label={label} onClose={close}>
       <AsyncBody state={state}>{() => <p>This wing is coming soon.</p>}</AsyncBody>
