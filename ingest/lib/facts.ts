@@ -82,7 +82,7 @@ export function buildFacts(a: {
       ...(a.top10[0] ? [fact("top_score", a.top10[0].score, `The countdown leader scored ${a.top10[0].score} points.`)] : []),
     ],
     registrar: [
-      fact("items", itemsTotal, `${plural(itemsTotal, "item fills", "items fill")} the transcript.`),
+      fact("items", itemsTotal, `${plural(itemsTotal, "item", "items")} of every kind fill the transcript (repos, starred repos, hackathon entries, videos, songs, radio plays, audiobooks, episodes); most are not listening.`),
       fact("courses", a.courses.length, `${plural(a.courses.length, "course appears", "courses appear")} on it.`),
       fact("credits", credits, `${plural(credits, "credit adds", "credits add")} up across them.`),
       fact("sources", sources, `${plural(sources, "source feeds", "sources feed")} the campus.`),
