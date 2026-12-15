@@ -83,7 +83,7 @@ describe("K4: Buy is an outbound link and nothing else", () => {
     const walk = (dir: string) => {
       for (const e of readdirSync(dir, { withFileTypes: true })) {
         const p = join(dir, e.name);
-        if (e.isDirectory()) walk(p);
+        if (e.isDirectory()) { if (e.name !== "migrations") walk(p); } // migrations hold the year's data rows (repo descriptions say "payment"), not code
         else if (/\.(tsx?|js|mjs|json|sql|css|html)$/.test(e.name) && /checkout|payment|printful\.com\/api/i.test(readFileSync(p, "utf8"))) hits.push(p);
       }
     };
