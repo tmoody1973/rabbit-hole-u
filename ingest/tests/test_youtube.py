@@ -56,3 +56,31 @@ def test_run_twice_byte_identical(monkeypatch, tmp_path):
     youtube.run(tmp_path, PLAYLISTS)
     second = [(tmp_path / n).read_bytes() for n in ("youtube.jsonl", "youtube.passages.jsonl")]
     assert first == second
+
+
+class _BlockedApi:
+    def fetch(self, video_id):
+        raise youtube.IpBlocked(video_id)
+
+
+def _blocked_setup(monkeypatch, tmp_path):
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(youtube, "YouTubeTranscriptApi", _BlockedApi)
+    monkeypatch.setattr(youtube, "_blocked", False)
+
+
+def test_blocked_ip_aborts_by_default(monkeypatch, tmp_path):
+    import pytest
+    _blocked_setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(youtube, "ALLOW_PARTIAL", False)
+    with pytest.raises(SystemExit):
+        youtube.fetch_transcript("vidX")
+
+
+def test_blocked_ip_with_partial_falls_back_without_caching(monkeypatch, tmp_path):
+    _blocked_setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(youtube, "ALLOW_PARTIAL", True)
+    assert youtube.fetch_transcript("vidX") is None
+    assert youtube._blocked is True  # later videos skip the network
+    assert youtube.fetch_transcript("vidY") is None
+    assert not list((tmp_path / "cache").glob("**/*.json"))  # a later run can still fetch them
