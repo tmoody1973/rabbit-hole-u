@@ -1,5 +1,6 @@
 import { audio as seam } from "../shared/audio";
 import { duck, unduck } from "./audio";
+import { stopHostClip } from "./hostClips";
 import { ask, type AskResponse } from "../shared/api";
 import { flyTo, getState, lightTower, setOnAir, showPage } from "../state/store";
 
@@ -73,6 +74,7 @@ export function openSession(h: VoiceHandlers): Session {
   seam.stop();
   seam.pauseForeign();
   window.speechSynthesis?.cancel();
+  stopHostClip();
   duck("voice");
   window.addEventListener("pagehide", hide);
   h.onState("connecting");

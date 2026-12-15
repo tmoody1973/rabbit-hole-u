@@ -5,6 +5,7 @@ import type { Item } from "../shared/types";
 import { duck, getPreviewProgress, isDucked, playPreviewThen, primePreview, unduck } from "./audio";
 import { createCountdown, type CountdownDeps, type CountdownState, type Entry } from "./countdownEngine";
 import { getCountdownRequest, useCountdownRequest } from "./countdownSignal";
+import { createRecordedSpeak, playHostClip } from "./hostClips";
 import { HOST_RATE, pickHostVoice, whenVoices } from "./hostVoice";
 import { resolvePreview } from "./preview";
 
@@ -69,7 +70,7 @@ function speakWith(synth: SpeechSynthesis, text: string, voice: SpeechSynthesisV
 }
 
 export const defaultDeps: CountdownDeps = {
-  speak: browserSpeak,
+  speak: createRecordedSpeak({ fallback: browserSpeak, play: playHostClip }),
   wait: (ms, done) => {
     const t = setTimeout(done, ms);
     return () => clearTimeout(t);
