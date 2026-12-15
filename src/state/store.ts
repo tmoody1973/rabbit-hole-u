@@ -27,11 +27,14 @@ export interface AppState {
   /** Colour of the worn sweater; only read when `outfit` is a crewneck, hoodie or tee. */
   outfitColor: SweaterColor;
   tourStep: number;
+  /** Whose year is on screen: the owner's, or a visitor's (id from /api/enroll, name is their GitHub username). */
+  campus: { id: string; name: string | null };
   /** Camera request; `nonce` makes repeat flights to the same building distinct. */
   flight: { building: BuildingId; nonce: number } | null;
   toast: string | null;
 }
 
+export const OWNER = "owner";
 const K = { visited: "rhu.visited", outfit: "rhu.outfit", outfitColor: "rhu.outfitColor", tour: "rhu.tour" } as const;
 
 const initial = (): AppState => ({
@@ -46,6 +49,7 @@ const initial = (): AppState => ({
   outfit: safeStorage.getJson<Outfit>(K.outfit, null),
   outfitColor: safeStorage.getJson<SweaterColor>(K.outfitColor, "teal"),
   tourStep: safeStorage.getJson<number>(K.tour, 0),
+  campus: { id: OWNER, name: null },
   flight: null,
   toast: null,
 });
@@ -102,6 +106,16 @@ export const setTourStep = (tourStep: number) => {
   safeStorage.setJson(K.tour, tourStep);
   set({ tourStep });
 };
+/**
+ * Switch to a visitor's campus (or back, via backToOwner). Not persisted: visitor campuses expire after seven days.
+ * Whatever was open belongs to the old campus, so it closes.
+ */
+export const setCampus = (id: string, name: string | null) =>
+  set({ campus: { id, name }, selected: null, hovered: null, focused: null, lens: { kind: "off" }, trail: null });
+export const backToOwner = () => setCampus(OWNER, null);
+/** True on a visitor's campus. The Station panel reads this to mark Studio B, the stacks and the record wall "off the air". */
+export const isVisitorCampus = (s: AppState): boolean => s.campus.id !== OWNER;
+export const useIsVisitorCampus = (): boolean => useApp(isVisitorCampus);
 export const flyTo = (building: BuildingId) =>
   set({ flight: { building, nonce: (state.flight?.nonce ?? 0) + 1 } });
 export const showToast = (toast: string) => set({ toast });

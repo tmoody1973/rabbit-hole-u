@@ -2,7 +2,8 @@ import type { ComponentType, ReactNode } from "react";
 import { BUILDINGS } from "../scene/layout";
 import type { CampusPayload, RequestState } from "../shared/api";
 import type { BuildingId } from "../shared/types";
-import { select, useApp } from "../state/store";
+import { select, useApp, useIsVisitorCampus } from "../state/store";
+import { NEEDS_OWNER } from "./VisitorCard";
 import { BookstorePanel } from "./BookstorePanel";
 import { LecturePanel } from "./LecturePanel";
 import { LibraryPanel } from "./LibraryPanel";
@@ -28,12 +29,22 @@ export const PANELS: Partial<Record<BuildingId, ComponentType<PanelProps>>> = {
 /** Renders the panel for the selected building; buildings without a panel yet get a placeholder in the shell. */
 export function BuildingPanel({ state }: { state: RequestState<CampusPayload> }) {
   const selected = useApp((s) => s.selected);
+  const visitor = useIsVisitorCampus();
   if (!selected) return null;
   const close = () => select(null);
   // The shop holds no year data, so it opens even while the campus payload loads or fails.
   if (selected === "bookstore") return <BookstorePanel onClose={close} />;
-  const Panel = PANELS[selected];
   const label = BUILDINGS[selected].label;
+  // C3: these wings need the owner's accounts, so a visitor's campus never opens the owner's data in them.
+  if (visitor && (selected === "lecture_hall" || selected === "trophy_case")) {
+    return (
+      <Shell label={label} onClose={close}>
+        <p className="font-bold">Not enrolled</p>
+        <p>{NEEDS_OWNER}</p>
+      </Shell>
+    );
+  }
+  const Panel = PANELS[selected];
   if (state.status === "data" && Panel) return <Panel data={state.data} onClose={close} />;
   return (
     <Shell label={label} onClose={close}>

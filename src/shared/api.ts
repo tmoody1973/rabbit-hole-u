@@ -32,7 +32,8 @@ export interface EnrollResponse {
 export interface EnrollStatus {
   status: string;
   step: "repos" | "stars" | "courses" | "transcript" | "done";
-  error?: "unknown_user" | "no_2026_activity" | "queued";
+  /** "failed" is what the server stores for any other failure (a pipeline error, or the background start was refused). */
+  error?: "unknown_user" | "no_2026_activity" | "queued" | "failed";
   retryInSec?: number;
 }
 export interface CampusPayload {

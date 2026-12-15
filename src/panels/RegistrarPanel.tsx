@@ -3,10 +3,10 @@ import { useState, type FormEvent } from "react";
 import { ask, askTranscript, type CampusPayload } from "../shared/api";
 import type { BuildingId } from "../shared/types";
 import { openTranscript } from "../state/route";
+import { useApp } from "../state/store";
 import { PanelShell } from "./PanelShell";
 import { CommitteeCards } from "./TranscriptView";
 
-const OWNER_ID = "owner"; // PanelProps carries no campus id yet; same constant as the Lecture hall
 
 /** Chip per building a course draws on, in the building's tint. */
 const CHIPS: { building: BuildingId; one: string; many: string; bg: string }[] = [
@@ -32,6 +32,7 @@ const GrowthStrip = ({ m }: { m: CampusPayload["migrations"] }) => (
 );
 
 export function RegistrarPanel({ data, onClose }: { data: CampusPayload; onClose: () => void }) {
+  const campusId = useApp((s) => s.campus.id);
   const credits = data.courses.reduce((t, c) => t + c.credits, 0);
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,7 +42,7 @@ export function RegistrarPanel({ data, onClose }: { data: CampusPayload; onClose
   const issue = async (q?: string) => {
     setBusy(true);
     setError(null);
-    const r = await (q ? ask(OWNER_ID, q) : askTranscript(OWNER_ID));
+    const r = await (q ? ask(campusId, q) : askTranscript(campusId));
     setBusy(false);
     if ("error" in r) setError(r.error);
     else openTranscript(r.data.pageId);
