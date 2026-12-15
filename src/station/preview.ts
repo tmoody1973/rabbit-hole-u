@@ -15,8 +15,24 @@ export interface PreviewDeps {
   lookup(token: string, term: string): Promise<string | null>;
 }
 
-export const searchUrl = (t: Pick<PreviewTrack, "artist" | "title">) =>
-  `https://music.apple.com/us/search?term=${encodeURIComponent(`${t.artist} ${t.title}`.trim())}`;
+/** "Artist Title", without saying the artist twice when the title already starts with it ("Artist - Title"). */
+export const termFor = (t: Pick<PreviewTrack, "artist" | "title">): string => {
+  const a = t.artist.trim();
+  const ti = t.title.trim();
+  return a && ti.toLowerCase().startsWith(a.toLowerCase()) ? ti : `${a} ${ti}`.trim();
+};
+export const searchUrl = (t: Pick<PreviewTrack, "artist" | "title">) => `https://music.apple.com/us/search?term=${encodeURIComponent(termFor(t))}`;
+
+/** How long the token fetch, the MusicKit script and a lookup may each take before the search link stands in. */
+export const TIMEOUT_MS = 8000;
+const withTimeout = <T,>(p: Promise<T>, ms = TIMEOUT_MS): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("timeout")), ms);
+    p.then(
+      (v) => (clearTimeout(t), resolve(v)),
+      (e) => (clearTimeout(t), reject(e)),
+    );
+  });
 
 const MUSICKIT = "https://js-cdn.music.apple.com/musickit/v3/musickit.js";
 const APP = { name: "Rabbit Hole U", build: "1" };
@@ -32,9 +48,13 @@ declare global {
 }
 
 let kit: Promise<MusicKitInstance> | null = null;
-/** Loads MusicKit JS v3 once and configures it with the developer token. */
+export const resetMusicKitForTests = () => {
+  kit = null;
+};
+/** Loads MusicKit JS v3 once (8 s at most) and configures it with the developer token. */
 function musicKit(token: string): Promise<MusicKitInstance> {
-  kit ??= new Promise<MusicKitGlobal>((resolve, reject) => {
+  if (kit) return kit;
+  const load = new Promise<MusicKitGlobal>((resolve, reject) => {
     if (window.MusicKit) return resolve(window.MusicKit);
     document.addEventListener("musickitloaded", () => (window.MusicKit ? resolve(window.MusicKit) : reject(new Error("no MusicKit"))), { once: true });
     const s = document.createElement("script");
@@ -42,15 +62,27 @@ function musicKit(token: string): Promise<MusicKitInstance> {
     s.async = true;
     s.onerror = () => reject(new Error("MusicKit failed to load"));
     document.head.appendChild(s);
-  }).then((mk) => mk.configure({ developerToken: token, app: APP }));
-  kit.catch(() => (kit = null)); // a failed load may be retried
-  return kit;
+  });
+  const mine = withTimeout(load).then((mk) => mk.configure({ developerToken: token, app: APP }));
+  kit = mine;
+  mine.catch(() => {
+    if (kit === mine) kit = null; // a failed or stalled load may be retried
+    document.head.querySelectorAll(`script[src="${MUSICKIT}"]`).forEach((n) => n.remove());
+  });
+  return mine;
 }
 
 export const defaultDeps: PreviewDeps = {
   async fetchToken() {
-    const res = await fetch("/api/music-token");
-    if (!res.ok) return null;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+    let res: Response;
+    try {
+      res = await fetch("/api/music-token", { signal: ctl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!res.ok) return null; // 503: APPLE_MUSIC_* is not set, a clean "not configured"
     const body = (await res.json()) as { token?: unknown };
     return typeof body.token === "string" ? body.token : null;
   },
@@ -67,17 +99,17 @@ export const clearPreviewCache = () => cache.clear();
 export async function resolvePreview(track: PreviewTrack, deps: PreviewDeps = defaultDeps): Promise<Resolved> {
   const stored = safeMediaUrl(track.previewUrl);
   if (stored) return { url: stored };
-  const key = `${track.artist}\u0001${track.title}`;
+  const key = termFor(track);
   const hit = cache.get(key);
   if (hit) return hit;
-  let out: Resolved = { searchUrl: searchUrl(track) };
+  const fallback: Resolved = { searchUrl: searchUrl(track) };
   try {
-    const token = await deps.fetchToken();
-    const found = token ? safeMediaUrl(await deps.lookup(token, `${track.artist} ${track.title}`.trim())) : undefined;
-    if (found) out = { url: found };
+    const token = await withTimeout(deps.fetchToken());
+    const found = token ? safeMediaUrl(await withTimeout(deps.lookup(token, key))) : undefined;
+    const out: Resolved = found ? { url: found } : fallback;
+    cache.set(key, out); // a clean answer, including "no match" and "not configured", is remembered
+    return out;
   } catch {
-    /* not configured, offline or no match: the search link below is the answer */
+    return fallback; // offline, stalled or rejected: show the link now, try again on the next press
   }
-  cache.set(key, out);
-  return out;
 }

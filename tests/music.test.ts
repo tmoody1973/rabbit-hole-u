@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCountdown, type CountdownDeps, type Entry } from "../src/station/countdownEngine";
 import { clearPreviewCache, resolvePreview, searchUrl } from "../src/station/preview";
 
 const T = { artist: "Thundercat", title: "Distracted" };
 beforeEach(() => clearPreviewCache());
+afterEach(() => vi.useRealTimers());
 
 describe("resolvePreview (Review Focus 4)", () => {
   it("uses the stored preview first and never asks for a token", async () => {
@@ -32,6 +33,48 @@ describe("resolvePreview (Review Focus 4)", () => {
     expect(await resolvePreview({ ...T, previewUrl: null }, { fetchToken: async () => "t", lookup: async () => { throw new Error("401"); } })).toHaveProperty("searchUrl");
     clearPreviewCache();
     expect(await resolvePreview({ ...T, previewUrl: null }, { fetchToken: async () => "t", lookup: async () => "http://x/a.m4a" })).toHaveProperty("searchUrl");
+  });
+});
+
+describe("resolvePreview robustness (I7, I10)", () => {
+  it("a transient failure is not cached as a search link; the next press tries again", async () => {
+    const lookup = vi.fn().mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce("https://audio-ssl.itunes.apple.com/ok.m4a");
+    const deps = { fetchToken: async () => "t", lookup };
+    expect(await resolvePreview({ ...T, previewUrl: null }, deps)).toHaveProperty("searchUrl");
+    expect(await resolvePreview({ ...T, previewUrl: null }, deps)).toEqual({ url: "https://audio-ssl.itunes.apple.com/ok.m4a" });
+  });
+  it("a clean no-match is cached", async () => {
+    const lookup = vi.fn().mockResolvedValue(null);
+    const deps = { fetchToken: async () => "t", lookup };
+    await resolvePreview({ ...T, previewUrl: null }, deps);
+    await resolvePreview({ ...T, previewUrl: null }, deps);
+    expect(lookup).toHaveBeenCalledTimes(1);
+  });
+  it("a token fetch that never answers gives the search link after the timeout", async () => {
+    vi.useFakeTimers();
+    const p = resolvePreview({ ...T, previewUrl: null }, { fetchToken: () => new Promise(() => {}), lookup: vi.fn() });
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(await p).toHaveProperty("searchUrl");
+  });
+  it("a lookup that never answers gives the search link, and is not cached", async () => {
+    vi.useFakeTimers();
+    const deps = { fetchToken: async () => "t", lookup: () => new Promise<string | null>(() => {}) };
+    const p = resolvePreview({ ...T, previewUrl: null }, deps);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(await p).toHaveProperty("searchUrl");
+    const ok = await (async () => {
+      const q = resolvePreview({ ...T, previewUrl: null }, { fetchToken: async () => "t", lookup: async () => "https://audio-ssl.itunes.apple.com/z.m4a" });
+      await vi.advanceTimersByTimeAsync(10);
+      return q;
+    })();
+    expect(ok).toEqual({ url: "https://audio-ssl.itunes.apple.com/z.m4a" });
+  });
+  it("does not repeat the artist when the title already starts with it", async () => {
+    const lookup = vi.fn().mockResolvedValue(null);
+    const t = { artist: "Nate Smith", title: "Nate Smith - EYE LEVEL", previewUrl: null };
+    await resolvePreview(t, { fetchToken: async () => "t", lookup });
+    expect(lookup).toHaveBeenCalledWith("t", "Nate Smith - EYE LEVEL");
+    expect(searchUrl(t)).toBe("https://music.apple.com/us/search?term=Nate%20Smith%20-%20EYE%20LEVEL");
   });
 });
 
