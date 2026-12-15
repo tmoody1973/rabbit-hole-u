@@ -22,13 +22,14 @@ import { GuidedTour } from "./scene/GuidedTour";
 import { statusCounts } from "./state/tour";
 import { EnrollDialog } from "./panels/EnrollDialog";
 import { VisitorCard } from "./panels/VisitorCard";
-import { lightTower, select, setCampus, useApp, useIsVisitorCampus } from "./state/store";
+import { lightTower, select, setCampus, setTouring, setView, useApp, useIsVisitorCampus } from "./state/store";
 import { LensControl, TimeScrubber } from "./panels/LensControl";
 import { PaToast } from "./panels/PaToast";
 import { PairChip, TrailMarkers } from "./scene/Trails";
 import { lensScene, trailPlan } from "./state/lens";
 import { useSheet } from "./panels/useSheet";
 import { BuildingList } from "./panels/BuildingList";
+import { WelcomePopup, markWelcomeSeen, shouldWelcome } from "./panels/WelcomePopup";
 
 const DIM_FOR_VISITORS: BuildingId[] = ["lecture_hall", "trophy_case"]; // need the owner's accounts (C3)
 const LANDING_TOWER_MS = 24 * 3600 * 1000;
@@ -43,6 +44,9 @@ export function App() {
 function CampusApp() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const aboutLink = useRef<HTMLButtonElement>(null);
+  const [welcomeOpen, setWelcomeOpen] = useState(shouldWelcome);
+  useEffect(() => { if (welcomeOpen) markWelcomeSeen(); }, [welcomeOpen]); // shown once: a reload does not nag
+  const closeWelcome = () => setWelcomeOpen(false);
   const [attempt, setAttempt] = useState(0);
   const [enrollOpen, setEnrollOpen] = useState(false);
   const { id: campusId, name } = useApp((s) => s.campus);
@@ -146,6 +150,13 @@ function CampusApp() {
         />
       )}
       {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} migrationCount={campus.status === "data" ? campus.data.migrations?.count : undefined} restoreFocus={() => aboutLink.current} />}
+      {welcomeOpen && (
+        <WelcomePopup
+          onClose={closeWelcome}
+          onTour={() => { closeWelcome(); setView("orbit"); setTouring(true); }}
+          onAsk={() => { closeWelcome(); select("station"); }}
+        />
+      )}
       <MiniPlayer />
       <VoicePageCard />
       {/* Desktop only: on a phone it lives in the Station panel's Studio A room, clear of the sheet and the player. */}

@@ -16,6 +16,7 @@ vi.mock("../../src/scene/Campus", () => ({
 import { App } from "../../src/App";
 
 beforeEach(() => {
+  localStorage.setItem("rhu.welcome.seen", "1"); // a returning visitor: the welcome popup is tested in welcome.test.tsx
   throwInCampus = false;
   campusProps.mockClear();
   vi.spyOn(console, "error").mockImplementation(() => {});
