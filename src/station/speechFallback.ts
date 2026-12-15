@@ -1,5 +1,8 @@
 import { lookup, MIC_DENIED, openSession, TYPE_BELOW, type Session, type VoiceHandlers, type VoiceSession } from "./session";
 
+const BUSY_MAX_MS = 30_000;
+const MAX_ERRORS = 3;
+
 // SpeechRecognition is not in TypeScript's DOM lib everywhere, and Safari/Chrome ship it prefixed.
 interface Recognition extends EventTarget {
   lang: string;
@@ -30,6 +33,16 @@ export async function startSpeechFallback(h: VoiceHandlers, session: Session = o
   rec.continuous = false;
   rec.interimResults = false;
   let busy = false;
+  let errors = 0; // consecutive non-fatal recognition errors
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const later = (fn: () => void, ms: number) => {
+    const t = setTimeout(() => {
+      timers.delete(t);
+      fn();
+    }, ms);
+    timers.add(t);
+    return t;
+  };
   const listen = () => {
     if (session.done || busy) return;
     try {
@@ -38,34 +51,43 @@ export async function startSpeechFallback(h: VoiceHandlers, session: Session = o
       /* already started */
     }
   };
+  // Restart after a pause that grows with each consecutive error, so a failing recognizer cannot spin.
+  const relisten = () => later(listen, errors ? Math.min(250 * 2 ** errors, 2_000) : 0);
+  let heal: ReturnType<typeof setTimeout> | undefined;
+  const resume = () => {
+    clearTimeout(heal);
+    busy = false;
+    listen();
+  };
   rec.addEventListener("result", (e) => {
     const ev = e as unknown as { results: ArrayLike<ArrayLike<{ transcript: string }>>; resultIndex?: number };
     const text = ev.results[ev.resultIndex ?? 0]?.[0]?.transcript?.trim();
     if (!text) return;
+    errors = 0;
     busy = true;
+    // onend can fail to fire after speak() (a Chrome quirk); do not stay deaf forever.
+    clearTimeout(heal);
+    heal = setTimeout(resume, BUSY_MAX_MS);
     void lookup(h, text)
       .then((spoken) => {
         if (session.done) return;
         const u = new SpeechSynthesisUtterance(spoken);
-        const resume = () => {
-          busy = false;
-          listen();
-        };
         u.onend = resume;
         u.onerror = resume;
         window.speechSynthesis.speak(u);
       })
-      .catch(() => {
-        busy = false;
-        listen();
-      });
+      .catch(resume);
   });
-  rec.addEventListener("end", listen);
+  rec.addEventListener("end", relisten);
   rec.addEventListener("error", (e) => {
     const code = (e as unknown as { error?: string }).error;
-    if (code === "not-allowed" || code === "service-not-allowed") session.fail(MIC_DENIED);
+    if (code === "not-allowed" || code === "service-not-allowed") return session.fail(MIC_DENIED);
+    if (code === "no-speech" || code === "aborted") return; // silence is normal
+    if (++errors >= MAX_ERRORS) session.fail("WRHU can't hear you. Type your question below.");
   });
   session.onCleanup(() => {
+    clearTimeout(heal);
+    timers.forEach(clearTimeout);
     rec.abort();
     window.speechSynthesis.cancel();
   });

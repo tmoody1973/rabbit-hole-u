@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAudio, resetAudio } from "../src/station/audio";
-import { getState, resetStore } from "../src/state/store";
-import { MIC_DENIED, MAX_SESSION_MS, startVoice } from "../src/station/voice";
+import { getState, resetStore, setCampusId } from "../src/state/store";
+import { MIC_DENIED, MAX_SESSION_MS, beginVoice, startVoice } from "../src/station/voice";
 
 // ---- fakes: WebRTC and the microphone do not exist in jsdom ----
 class FakeDC extends EventTarget {
   sent: any[] = [];
   closed = false;
-  send(s: string) { this.sent.push(JSON.parse(s)); }
+  failSend = false;
+  send(s: string) { if (this.failSend) throw new Error("closed"); this.sent.push(JSON.parse(s)); }
   close() { this.closed = true; }
   open() { this.dispatchEvent(new Event("open")); }
   emit(o: unknown) { this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(o) })); }
@@ -19,6 +20,8 @@ class FakePC {
   closed = 0;
   tracks: unknown[] = [];
   ontrack: ((e: unknown) => void) | null = null;
+  connectionState = "connected";
+  onconnectionstatechange: (() => void) | null = null;
   constructor() { FakePC.last = this; }
   addTrack(t: unknown) { this.tracks.push(t); }
   createDataChannel(label: string) { expect(label).toBe("oai-events"); return this.dc; }
@@ -192,6 +195,146 @@ describe("startVoice", () => {
   });
 });
 
+describe("connecting, stopping and failing mid-call", () => {
+  const pendingMic = () => {
+    let grant!: () => void;
+    (navigator.mediaDevices.getUserMedia as any).mockImplementationOnce(
+      () => new Promise((res) => (grant = () => res({ getTracks: () => [micTrack] }))),
+    );
+    return () => grant();
+  };
+
+  it("a mic prompt that outlasts 20 s is not a connect timeout", async () => {
+    vi.useFakeTimers();
+    const grant = pendingMic();
+    const h = handlers();
+    const v = beginVoice(h);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.onState).not.toHaveBeenCalledWith("error", expect.anything());
+    grant();
+    await v.done;
+    expect(urls().some((u) => u.includes("/api/voice-token"))).toBe(true);
+    v.stop();
+  });
+
+  it("stopping during the mic prompt never reaches the token function, and the late Allow releases the mic", async () => {
+    const grant = pendingMic();
+    const h = handlers();
+    const v = beginVoice(h);
+    v.stop();
+    expect(getAudio().ducks).toEqual([]);
+    grant();
+    await v.done;
+    expect(urls()).toEqual([]);
+    expect(micTrack.stop).toHaveBeenCalled();
+    expect(h.onState.mock.calls.filter((c) => c[0] === "ended")).toHaveLength(1);
+  });
+
+  it("stop() while the token or SDP call is in flight aborts it, closes everything and unducks", async () => {
+    let signal!: AbortSignal;
+    fetchMock = vi.fn((url: string, init: RequestInit) => {
+      signal = init.signal as AbortSignal;
+      return new Promise((_, rej) => signal.addEventListener("abort", () => rej(new DOMException("x", "AbortError"))));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const h = handlers();
+    const v = beginVoice(h);
+    await flush();
+    v.stop();
+    await v.done;
+    expect(signal.aborted).toBe(true);
+    expect(micTrack.stop).toHaveBeenCalled();
+    expect(getAudio().ducks).toEqual([]);
+    expect(getState().onAir).toBe(false);
+    expect(h.onState.mock.calls.map((c) => c[0])).toEqual(["connecting", "ended"]);
+  });
+
+  it("an unanswered connect ends in an error after 20 s, with the mic released", async () => {
+    vi.useFakeTimers();
+    fetchMock = vi.fn(() => new Promise(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    const h = handlers();
+    beginVoice(h);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(h.onState).toHaveBeenLastCalledWith("error", expect.stringContaining("could not connect"));
+    expect(micTrack.stop).toHaveBeenCalled();
+    expect(getAudio().ducks).toEqual([]);
+  });
+
+  it("a data channel that closes mid-call ends the session cleanly", async () => {
+    const { h, dc } = await live();
+    dc.dispatchEvent(new Event("close"));
+    expect(h.onState).toHaveBeenLastCalledWith("error", expect.stringContaining("off the air"));
+    expect(getAudio().ducks).toEqual([]);
+  });
+
+  it("a failing dc.send ends the session instead of throwing", async () => {
+    const { h, dc } = await live();
+    dc.failSend = true;
+    dc.emit(call("s1"));
+    await flush();
+    expect(h.onState).toHaveBeenLastCalledWith("error", expect.any(String));
+    expect(getAudio().ducks).toEqual([]);
+  });
+
+  it("'disconnected' gets a 5 s grace and can recover; 'failed' ends at once", async () => {
+    vi.useFakeTimers();
+    const { h, pc } = await live();
+    pc.connectionState = "disconnected";
+    pc.onconnectionstatechange?.();
+    vi.advanceTimersByTime(4_999);
+    expect(h.onState).toHaveBeenLastCalledWith("live");
+    pc.connectionState = "connected";
+    pc.onconnectionstatechange?.();
+    vi.advanceTimersByTime(10_000);
+    expect(h.onState).toHaveBeenLastCalledWith("live");
+    pc.connectionState = "disconnected";
+    pc.onconnectionstatechange?.();
+    vi.advanceTimersByTime(5_000);
+    expect(h.onState).toHaveBeenLastCalledWith("error", expect.any(String));
+  });
+
+  it("waits for response.done before sending response.create (or 3 s)", async () => {
+    vi.useFakeTimers();
+    const { dc } = await live();
+    dc.emit({ type: "response.created" });
+    dc.emit(call("g1"));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(dc.sent.map((m) => m.type)).toEqual(["conversation.item.create"]);
+    dc.emit({ type: "response.done" });
+    expect(dc.sent.map((m) => m.type)).toEqual(["conversation.item.create", "response.create"]);
+    dc.emit({ type: "response.created" });
+    dc.emit(call("g2"));
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(dc.sent.filter((m) => m.type === "response.create")).toHaveLength(2);
+  });
+
+  it("a stalled /api/ask gets a spoken apology after 15 s and its late page is dropped", async () => {
+    vi.useFakeTimers();
+    let release!: () => void;
+    route({ "/api/ask": () => new Response("") });
+    const base = fetchMock.getMockImplementation() as (u: string, i?: RequestInit) => Promise<Response>;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      String(url).includes("/api/ask") ? new Promise<Response>((res) => (release = () => res(json(ASK)))) : base(url, init));
+    const { dc } = await live();
+    dc.emit(call("t1"));
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(dc.sent[0].item.output).toMatch(/taking too long/);
+    release();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(getState().page).toBeNull();
+  });
+
+  it("asks about the campus the store says is on screen", async () => {
+    setCampusId("v_abc123");
+    const { dc } = await live();
+    dc.emit(call("k1"));
+    await flush();
+    const init = fetchMock.mock.calls.find((c) => String(c[0]).includes("/api/ask"))![1] as RequestInit;
+    expect(JSON.parse(String(init.body)).campusId).toBe("v_abc123");
+  });
+});
+
 describe("speech fallback (S7)", () => {
   class FakeRec extends EventTarget {
     static last: FakeRec;
@@ -245,5 +388,38 @@ describe("speech fallback (S7)", () => {
     expect(h.onState).toHaveBeenLastCalledWith("ended", expect.any(String));
     expect(FakeRec.last.stopped).toBeGreaterThan(0);
     expect(getAudio().ducks).toEqual([]);
+  });
+
+  it("gives up after three consecutive non-fatal errors instead of restarting forever", async () => {
+    route({ "/api/voice-token": () => json({ message: "Voice is not configured." }, 503) });
+    const h = handlers();
+    await startVoice(h);
+    const err = () => FakeRec.last.dispatchEvent(Object.assign(new Event("error"), { error: "network" }));
+    err(); err();
+    expect(h.onState).toHaveBeenLastCalledWith("live");
+    err();
+    expect(h.onState).toHaveBeenLastCalledWith("error", expect.stringContaining("Type your question"));
+    expect(getAudio().ducks).toEqual([]);
+  });
+
+  it("restarts listening with a growing pause, and 'no-speech' does not count", async () => {
+    vi.useFakeTimers();
+    route({ "/api/voice-token": () => json({ message: "Voice is not configured." }, 503) });
+    await startVoice(handlers());
+    FakeRec.last.dispatchEvent(Object.assign(new Event("error"), { error: "network" }));
+    FakeRec.last.dispatchEvent(new Event("end"));
+    expect(FakeRec.last.started).toBe(1);
+    vi.advanceTimersByTime(500);
+    expect(FakeRec.last.started).toBe(2);
+  });
+
+  it("recovers when speech synthesis never reports its end", async () => {
+    vi.useFakeTimers();
+    (window as any).speechSynthesis.speak = vi.fn(); // onend never fires
+    route({ "/api/voice-token": () => json({ message: "Voice is not configured." }, 503) });
+    await startVoice(handlers());
+    FakeRec.last.say("hello");
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(FakeRec.last.started).toBeGreaterThan(1);
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Page } from "../openui/Page";
 import { clearPage, useApp } from "../state/store";
 import { clock } from "./audio";
-import { MAX_SESSION_MS, startVoice, type VoiceSession, type VoiceState } from "./voice";
+import { MAX_SESSION_MS, beginVoice, type VoiceSession, type VoiceState } from "./voice";
 
 type Status = { state: "idle" | VoiceState; message?: string };
 
@@ -22,7 +22,6 @@ export function OnAirButton({ placement = "fixed", className = "" }: OnAirButton
   const [status, setStatus] = useState<Status>({ state: "idle" });
   const [left, setLeft] = useState(MAX_SESSION_MS / 1000);
   const session = useRef<VoiceSession | null>(null);
-  const cancelled = useRef(false);
   const busy = status.state === "connecting" || status.state === "live";
 
   useEffect(() => {
@@ -36,18 +35,13 @@ export function OnAirButton({ placement = "fixed", className = "" }: OnAirButton
 
   const toggle = () => {
     if (busy) {
-      cancelled.current = true;
-      session.current?.stop();
+      session.current?.stop(); // works while the mic prompt or connection is pending
       return;
     }
-    cancelled.current = false;
     setStatus({ state: "connecting" });
-    void startVoice({
+    session.current = beginVoice({
       onPage: () => {},
       onState: (state, message) => setStatus({ state, message }),
-    }).then((s) => {
-      session.current = s;
-      if (cancelled.current) s.stop();
     });
   };
 
@@ -61,9 +55,8 @@ export function OnAirButton({ placement = "fixed", className = "" }: OnAirButton
       <button
         type="button"
         aria-pressed={status.state === "live"}
-        aria-label={busy ? "Go off air" : "Go on air"}
         onClick={toggle}
-        className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 px-5 text-sm font-bold shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 border-red bg-red text-paper hover:brightness-110`}
+        className={`inline-flex min-h-11 items-center gap-2 rounded-full border-2 px-5 text-sm font-bold shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 border-[#C23A20] bg-[#C23A20] text-paper hover:brightness-110`}
       >
         <span aria-hidden className={`h-2.5 w-2.5 rounded-full bg-paper ${busy ? "motion-safe:animate-pulse" : ""}`} />
         <span className="tracking-wide tabular-nums">{label}</span>

@@ -1,6 +1,6 @@
 import { duck, unduck } from "./audio";
 import { ask, type AskResponse } from "../shared/api";
-import { flyTo, lightTower, setOnAir, showPage } from "../state/store";
+import { flyTo, getState, lightTower, setOnAir, showPage } from "../state/store";
 
 export type VoiceState = "connecting" | "live" | "ended" | "error";
 export interface VoiceHandlers {
@@ -18,13 +18,19 @@ export const TYPE_BELOW = "Voice isn't available in this browser. Type your ques
 export const TIME_UP = "That's the end of this session. Press ON AIR to start another.";
 const CONNECT_MS = 20_000;
 const TOWER_MS = 8_000;
-// Visitor campuses have no store entry yet; every spoken question is about the owner's year.
-const CAMPUS = "owner";
+const ASK_MS = 15_000;
+const ASK_SLOW = "The registrar is taking too long. Try again in a moment.";
+/** The voice answers about the campus currently shown (the store's campusId, "owner" unless a visitor campus is open). */
+export const getCampusId = (): string => getState().campusId;
 
 export interface Session extends VoiceSession {
   readonly done: boolean;
   /** Runs when the session ends, in reverse order; runs at once if it already has. */
   onCleanup(fn: () => void): void;
+  /** Cancels in-flight fetches when the session ends. */
+  readonly signal: AbortSignal;
+  /** Starts the connect timeout; call once the microphone is granted so a slow permission prompt cannot trip it. */
+  armConnect(): void;
   live(): void;
   fail(message: string): void;
 }
@@ -36,12 +42,14 @@ export interface Session extends VoiceSession {
 export function openSession(h: VoiceHandlers): Session {
   let done = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const abort = new AbortController();
   const cleanups: (() => void)[] = [];
 
   const finish = (state: "ended" | "error", message?: string) => {
     if (done) return;
     done = true;
     clearTimeout(timer);
+    abort.abort();
     window.removeEventListener("pagehide", hide);
     try {
       for (const c of cleanups.splice(0).reverse()) {
@@ -62,9 +70,14 @@ export function openSession(h: VoiceHandlers): Session {
   duck("voice");
   window.addEventListener("pagehide", hide);
   h.onState("connecting");
-  timer = setTimeout(() => finish("error", "WRHU could not connect. Type your question below."), CONNECT_MS);
 
   return {
+    signal: abort.signal,
+    armConnect() {
+      if (done) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => finish("error", "WRHU could not connect. Type your question below."), CONNECT_MS);
+    },
     get done() {
       return done;
     },
@@ -86,7 +99,11 @@ export function openSession(h: VoiceHandlers): Session {
 
 /** S2, S3: the same /api/ask a typed question uses; shows the page, lights the tower, flies to its building. Returns the sentence to speak. */
 export async function lookup(h: VoiceHandlers, question: string): Promise<string> {
-  const r = await ask(CAMPUS, question.slice(0, 500));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<"slow">((res) => (timer = setTimeout(() => res("slow"), ASK_MS)));
+  const r = await Promise.race([ask(getCampusId(), question.slice(0, 500)), slow]);
+  clearTimeout(timer);
+  if (r === "slow") return ASK_SLOW; // a late answer is dropped, not shown
   if ("error" in r) return r.error;
   showPage(r.data);
   lightTower(TOWER_MS);

@@ -29,6 +29,8 @@ export interface AppState {
   onAir: boolean;
   /** The page the voice agent last pulled up; shown by the ON AIR card until dismissed. */
   page: AskResponse | null;
+  /** The campus on screen; the voice agent asks about it. "owner" until visitor campuses are wired in. */
+  campusId: string;
   outfit: Outfit;
   tourStep: number;
   /** The 90 second guided tour is running (C4). */
@@ -53,6 +55,7 @@ const initial = (): AppState => ({
   towerUntil: 0,
   onAir: false,
   page: null,
+  campusId: "owner",
   outfit: safeStorage.getJson<Outfit>(K.outfit, null),
   tourStep: safeStorage.getJson<number>(K.tour, 0),
   touring: false,
@@ -104,6 +107,7 @@ export const lightTower = (ms: number) => set({ towerUntil: Date.now() + ms });
 export const setOnAir = (onAir: boolean) => {
   if (state.onAir !== onAir) set({ onAir });
 };
+export const setCampusId = (campusId: string) => set({ campusId });
 export const showPage = (page: AskResponse) => set({ page });
 export const clearPage = () => set({ page: null });
 export const setOutfit = (outfit: Outfit) => {
