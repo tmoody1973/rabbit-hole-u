@@ -116,6 +116,7 @@ exactly as written.
 | Tote | 4 | Small prop in Tabs's hand |
 | Mug | 1 | Shelf only |
 | Sticker | 1 | Shelf only |
+| Cuffed Beanie (Yupoong 1501KC, grey) | 3, head only, embroidered | Shelf only, photo only (no try-on) |
 
 ## After generating
 

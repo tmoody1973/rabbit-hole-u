@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAudio, resetAudio } from "../src/station/audio";
-import { getState, resetStore, setCampusId } from "../src/state/store";
+import { getState, resetStore, setCampus } from "../src/state/store";
 import { MIC_DENIED, MAX_SESSION_MS, beginVoice, startVoice } from "../src/station/voice";
 
 // ---- fakes: WebRTC and the microphone do not exist in jsdom ----
@@ -371,7 +371,7 @@ describe("connecting, stopping and failing mid-call", () => {
   });
 
   it("asks about the campus the store says is on screen", async () => {
-    setCampusId("v_abc123");
+    setCampus("v_abc123", null);
     const { dc } = await live();
     dc.emit(call("k1"));
     await flush();

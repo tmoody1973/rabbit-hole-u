@@ -10,12 +10,6 @@ import { PanelShell } from "./PanelShell";
 
 /** The lecture hall is owner-only (visitors see it "not enrolled"), so the campus is always the owner's. */
 const CAMPUS = "owner";
-/**
- * /api/ask has no scope parameter, but its rule classifier turns the words "youtube" and "videos" into a youtube-only
- * source filter (and strips them from the search text), so the question is prefixed to scope it to lectures.
- */
-export const lectureQuestion = (q: string) => `In my YouTube videos: ${q.trim()}`;
-
 const OTHER = "Other lectures";
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 
@@ -38,7 +32,7 @@ function Search() {
   const run = async () => {
     if (!q.trim()) return;
     setAns({ status: "loading" });
-    const r = await ask(CAMPUS, lectureQuestion(q));
+    const r = await ask(CAMPUS, q.trim(), "lectures");
     setAns("error" in r ? { status: "error", error: r.error } : { status: "data", data: r.data });
   };
   return (

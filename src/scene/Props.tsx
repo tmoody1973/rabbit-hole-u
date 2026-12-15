@@ -1,3 +1,4 @@
+import { GateSeal } from "./GateSeal";
 import { useMemo } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -253,6 +254,7 @@ export function Props() {
       <Instanced name="hedges" geometry={geo.hedge} material={mats.hedge} items={p.hedges} />
       <Instanced name="flower-mounds" geometry={geo.mound} material={mats.mound} items={p.mounds} castShadow={false} />
       <Instanced name="flowers" geometry={geo.blossom} material={mats.blossom} items={p.blossoms} castShadow={false} />
+      <GateSeal />
       <mesh name="main-gate" geometry={geo.gate} material={mats.vc} position={[GATE.pos[0], 0.003, GATE.pos[1]]} rotation={[0, GATE.rot, 0]} castShadow={!PHONE} receiveShadow />
     </group>
   );

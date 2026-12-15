@@ -3,7 +3,7 @@ import { createLibrary, defineComponent, type ComponentRenderer } from "@openuid
 import { useEffect } from "react";
 import type { z } from "zod";
 import { audio } from "../shared/audio";
-import { PlayOrWatch, parseYouTube } from "../station/YouTubePlayer";
+import { PlayOrWatch, VIDEO_ID, parseYouTube, watchUrl } from "../station/YouTubePlayer";
 import type { Source } from "../shared/types";
 import { flyTo } from "../state/store";
 import { safeMediaUrl, safeUrl } from "./safeUrl";
@@ -56,11 +56,22 @@ const Ext = ({ href, children, label }: { href?: string; children: React.ReactNo
 };
 
 /** Play-in-place for a lecture moment whose URL is a safe YouTube link; anything else stays text. */
-const Moment = ({ url }: { url?: string }) => {
+const Moment = ({ yt, link }: { yt: { videoId: string; start: number } | null; link?: string }) =>
+  yt && link ? <div className="mt-2"><PlayOrWatch videoId={yt.videoId} start={yt.start} link={link} /></div> : null;
+
+/**
+ * The video a LectureMoment may play: the cited item's own video (`youtube:<id>`), never the model's URL on its own.
+ * The model's URL is used (for its `t=` second and link) only when it names that same video; otherwise the card shows a
+ * plain link built from the item and no player.
+ */
+export function momentTarget(itemId: unknown, url: unknown): { yt: { videoId: string; start: number } | null; link?: string } {
+  const id = typeof itemId === "string" ? itemId.replace(/^youtube:/, "") : "";
+  if (!VIDEO_ID.test(id)) return { yt: null, link: safeUrl(url) ?? undefined };
   const yt = parseYouTube(url);
   const link = safeUrl(url);
-  return yt && link ? <div className="mt-2"><PlayOrWatch videoId={yt.videoId} start={yt.start} link={link} /></div> : null;
-};
+  if (yt && link && yt.videoId === id) return { yt, link };
+  return { yt: null, link: watchUrl(id, 0) };
+}
 
 const r = <C extends { props: z.ZodType }>(_: C, fn: ComponentRenderer<z.infer<C["props"]>>) => fn;
 
@@ -112,16 +123,16 @@ const R = {
     </div>
   )),
 
-  LectureMoment: r(spec.LectureMoment, ({ props }) => !hasId(props.itemId) ? null : (
+  LectureMoment: r(spec.LectureMoment, ({ props }) => !hasId(props.itemId) ? null : ((t) => (
     <blockquote data-item-id={props.itemId} className="rounded-2xl border border-violet/30 bg-violet/10 px-4 py-3">
       <p className="text-xs font-bold tracking-wide text-violet uppercase">The moment it clicked</p>
       <p className="mt-1 italic">{props.quote}</p>
       <p className="mt-1 text-xs text-slate">
-        <Ext href={props.url}>{props.videoTitle}</Ext>
+        <Ext href={t.link}>{props.videoTitle}</Ext>
       </p>
-      <Moment url={props.url} />
+      <Moment yt={t.yt} link={t.link} />
     </blockquote>
-  )),
+  ))(momentTarget(props.itemId, props.url))),
 
   ProjectBench: r(spec.ProjectBench, ({ props, renderNode }) => !hasId(props.itemId) ? null : (
     <div data-item-id={props.itemId} className="grid gap-2 rounded-2xl border border-teal/40 bg-teal/5 p-4">

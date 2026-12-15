@@ -4,7 +4,7 @@ import type { RequestState } from "../shared/api";
 import { focusGuard, getState } from "../state/store";
 import { useSheet } from "./useSheet";
 
-const TONE = { ink: "bg-ink", teal: "bg-teal", brick: "bg-brick", violet: "bg-violet", slate: "bg-slate" } as const;
+const TONE = { ink: "bg-ink", teal: "bg-teal", brick: "bg-brick", violet: "bg-violet", slate: "bg-slate", green: "bg-green", trophy: "bg-[#7A5A07]" } as const;
 
 /** Id of the building panel; the keyboard buttons point `aria-controls` at it. */
 export const PANEL_ID = "rhu-panel";

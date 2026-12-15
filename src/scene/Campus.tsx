@@ -4,8 +4,8 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { KeyboardControls } from "@react-three/drei";
 import { EffectComposer, SMAA, TiltShift2, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
-import type { BuildingId } from "../shared/types";
-import { BUILDINGS, growthStep } from "./layout";
+import type { BuildingId, CommitteeSeat } from "../shared/types";
+import { BUILDINGS, dimLabelFor, growthStep } from "./layout";
 import { flyTo, getState, select, setHovered, setOutfit, setTrail, setView, useApp, type Outfit, type ViewMode } from "../state/store";
 import { CameraRig, cameraStatus } from "./CameraRig";
 import { CardPlacer, screenRect } from "./CardPlacer";
@@ -15,6 +15,7 @@ import { Ground } from "./Ground";
 import { Lighting } from "./Lighting";
 import { Props } from "./Props";
 import { Students } from "./Students";
+import { CommitteeLayer } from "./Committee";
 import { FirstPerson } from "./FirstPerson";
 import { KEY_MAP, WalkControls, walk, walkStatus } from "./WalkControls";
 import { tabsStatus } from "./Tabs";
@@ -36,6 +37,8 @@ export interface CampusProps {
   /** U6 lens values (glow, dimming, ghosts, time-lens size steps) and U5 trail; both pure data from `state/lens`. */
   lens?: SceneLens;
   trail?: TrailPlan | null;
+  /** Seated at the Registrar once a degree is granted (N6). */
+  committee?: CommitteeSeat[];
 }
 
 function Clock() {
@@ -74,7 +77,7 @@ const bridge = {
   },
 };
 
-export function Campus({ counts, unavailable = false, lens, trail = null }: CampusProps) {
+export function Campus({ counts, unavailable = false, committee = [], lens, trail = null }: CampusProps) {
   const view = useApp((s) => s.view);
   const focused = useApp((s) => s.focused);
   const full = counts && (Object.fromEntries(IDS.map((id) => [id, counts[id] ?? 0])) as Record<BuildingId, number>);
@@ -117,7 +120,7 @@ export function Campus({ counts, unavailable = false, lens, trail = null }: Camp
             glow={lens?.glow[id]}
             opacity={lens?.opacity[id]}
             ghost={lens?.ghost?.[id]}
-            dimLabel={unavailable ? "unavailable" : "not enrolled"}
+            dimLabel={dimLabelFor(id, unavailable)}
             onHover={(over) => {
               setHovered(over ? id : getState().hovered === id ? null : getState().hovered);
               document.body.style.cursor = over ? "pointer" : "";
@@ -133,6 +136,7 @@ export function Campus({ counts, unavailable = false, lens, trail = null }: Camp
       </ErrorBoundary>
       <BadgeProjector steps={steps} />
       <Trails plan={trail} steps={steps} />
+      {committee.length > 0 && <CommitteeLayer seats={committee} />}
       <CameraRig />
       <WalkControls steps={steps} />
       <FirstPerson />

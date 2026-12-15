@@ -22,7 +22,7 @@ const TOWER_MS = 8_000;
 const ASK_MS = 15_000;
 const ASK_SLOW = "The registrar is taking too long. Try again in a moment.";
 /** The voice answers about the campus currently shown (the store's campusId, "owner" unless a visitor campus is open). */
-export const getCampusId = (): string => getState().campusId;
+export const getCampusId = (): string => getState().campus.id;
 
 export interface Session extends VoiceSession {
   readonly done: boolean;

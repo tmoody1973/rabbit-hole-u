@@ -56,6 +56,8 @@ export interface CommitteeSeat {
   model: string;
   report: string;
   vote: string;
+  /** The gateway call that wrote this seat's report; omitted when the seat has none. */
+  receipt?: { provider: string; model: string; tokensIn: number; tokensOut: number; costUsd: number };
 }
 
 /** Rhythm Lab 2026 Wrapped, computed in SQL over airplays and rhythm_lab items. */
