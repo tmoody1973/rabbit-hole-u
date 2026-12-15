@@ -35,7 +35,7 @@ export function Crate({ crate }: { crate: CrateTrack[] }) {
                     </div>
                     <span className="text-slate">{t.artist}</span>
                     <span className="text-xs text-slate">{fmtDate(`${t.firstAired}T00:00:00Z`)}</span>
-                    <PreviewButton track={t} fullUrl={t.appleUrl} />
+                    <PreviewButton track={t} fullUrl={t.appleUrl} lazy />
                   </li>
                 ))}
               </ul>

@@ -173,37 +173,54 @@ export async function duckDuring<T>(reason: DuckReason, fn: () => Promise<T>): P
 }
 
 // ---- song previews (the audio seam) ----
-export type PreviewEnd = "ended" | "stopped";
+/** "ended": played out. "stopped": something else cut it off. "failed": the browser refused to start it. */
+export type PreviewEnd = "ended" | "stopped" | "failed";
 let previewDone: ((why: PreviewEnd) => void) | null = null;
 let previewHeld = false;
 
-function stopPreview(why: PreviewEnd = "stopped"): void {
+/** `keepDuck` leaves the episode paused while one preview replaces another (no resume-then-pause blip). */
+function stopPreview(why: PreviewEnd = "stopped", keepDuck = false): void {
   if (!previewing) return;
   previewing = false;
   previewHeld = false;
   pv?.pause();
   const done = previewDone;
   previewDone = null;
-  unduck("preview");
+  if (!keepDuck) unduck("preview");
   done?.(why);
+}
+function previewEl(): HTMLAudioElement {
+  if (pv) return pv;
+  const a = new Audio();
+  a.addEventListener("ended", () => stopPreview("ended"));
+  a.addEventListener("error", () => stopPreview("ended"));
+  a.addEventListener("pause", () => {
+    // A natural end fires `pause` and then `ended`: leave it to the `ended` listener.
+    if (!previewHeld && !a.ended) stopPreview();
+  });
+  pv = a;
+  return a;
 }
 function playPreview(url: string): void {
   const src = safeMediaUrl(url);
   if (!src) return;
-  stopPreview();
-  if (!pv) {
-    pv = new Audio();
-    pv.addEventListener("ended", () => stopPreview("ended"));
-    pv.addEventListener("error", () => stopPreview("ended"));
-    pv.addEventListener("pause", () => {
-      // A natural end fires `pause` and then `ended`: leave it to the `ended` listener.
-      if (!previewHeld && !pv?.ended) stopPreview();
-    });
-  }
-  pv.src = src;
+  stopPreview("stopped", true);
+  const a = previewEl();
+  a.src = src;
   previewing = true;
   duck("preview");
-  start(pv, () => stopPreview());
+  start(a, () => stopPreview("failed"));
+}
+
+// A silent clip. iOS Safari only lets an element play later (after an async lookup) if play() ran inside a tap.
+const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+/** Call inside a click handler before any await: unlocks the preview element for a later play(). */
+export function primePreview(): void {
+  if (previewing) return;
+  const a = previewEl();
+  a.src = SILENCE;
+  start(a);
+  a.pause();
 }
 
 /**
@@ -225,7 +242,7 @@ export function playPreviewThen(url: string, done: (why: PreviewEnd) => void) {
     },
     release: () => {
       previewHeld = false;
-      if (pv) start(pv, () => stopPreview());
+      if (pv) start(pv, () => stopPreview("failed"));
     },
   };
 }

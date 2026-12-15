@@ -1,5 +1,6 @@
 // The countdown's state machine: for each entry (10 down to 1) the host reads the stored line, then a 30-second
 // preview plays; pause, resume and skip work at any point and it ends after entry 1. All I/O is injected.
+import type { PreviewEnd } from "./audio";
 import type { Resolved } from "./preview";
 
 export interface Entry {
@@ -19,7 +20,7 @@ export interface CountdownDeps {
   speak(text: string, done: () => void): () => void;
   resolve(e: Entry): Promise<Resolved>;
   /** Play a preview; `done("ended")` when it finishes, `done("stopped")` when something else cut it off. */
-  preview(url: string, done: (why: "ended" | "stopped") => void): PreviewHandle | null;
+  preview(url: string, done: (why: PreviewEnd) => void): PreviewHandle | null;
 }
 export type Phase = "idle" | "line" | "preview" | "done";
 export interface CountdownState {

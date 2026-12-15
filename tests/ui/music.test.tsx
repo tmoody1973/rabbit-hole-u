@@ -80,6 +80,8 @@ describe("Crate (S8, S6)", () => {
     fireEvent.click(screen.getByRole("button", { name: /April/ }));
     const li = screen.getByText("Everybody Loves").closest("li")!;
     expect(within(li).queryByRole("button", { name: /Play/ })).toBeNull();
+    // I4: it still offers a MusicKit lookup, so the chain can raise coverage past the stored 89.5%
+    expect(within(li).getByRole("button", { name: /Look up preview of Everybody Loves/ })).toBeTruthy();
     expect(within(li).getByRole("link", { name: /Find on Apple Music/ }).getAttribute("href")).toBe("https://music.apple.com/us/search?term=Roy%20Ayers%20Everybody%20Loves");
   });
 });
