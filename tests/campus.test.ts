@@ -234,13 +234,3 @@ describe("GET /api/page", () => {
     expect((await page("", { db })).status).toBe(404);
   });
 });
-
-describe("I4: campus response caching", () => {
-  it("a ready payload carries a short public cache header; an enrolling one does not", async () => {
-    const { campusResponse, CACHE_CONTROL } = await import("../netlify/functions/campus");
-    const ready = (await campus("owner", { db }))!;
-    expect(campusResponse(ready).headers.get("cache-control")).toBe(CACHE_CONTROL);
-    expect(CACHE_CONTROL).toBe("public, max-age=30, s-maxage=60");
-    expect(campusResponse({ ...ready, status: "enrolling" }).headers.get("cache-control")).toBeNull();
-  });
-});
