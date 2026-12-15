@@ -41,4 +41,4 @@ export const SCOPES: { value: string; label: string }[] = [
 ];
 
 /** Two typed starters; the third starter plays the countdown (U9). */
-export const STARTERS = ["What did I learn about voice agents?", "What did I ship in the fall?"] as const;
+export const STARTERS = ["What did I learn about voice agents?", "What shipped in October?"] as const;

@@ -7,6 +7,7 @@ import type { AskResponse, CampusPayload } from "../../src/shared/api";
 import type { BuildingId, Item, Source } from "../../src/shared/types";
 import { resetStore } from "../../src/state/store";
 import { resetAudio } from "../../src/station/audio";
+import { STARTERS } from "../../src/station/stationData";
 import { getCountdownRequest } from "../../src/station/countdownSignal";
 
 const api = vi.hoisted(() => ({ ask: vi.fn(), getCampus: vi.fn() }));
@@ -192,6 +193,16 @@ describe("Studio A request line (S1, N4, U9)", () => {
     fireEvent.change(screen.getByRole("textbox", { name: /ask/i }), { target: { value: "x" } });
     fireEvent.click(screen.getByRole("button", { name: "Ask" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/can't be reached/));
+  });
+
+  it("a starter chip always asks without the picked scope, and the picker shows Everything (I6)", async () => {
+    api.ask.mockResolvedValue({ data: answer });
+    api.getCampus.mockResolvedValue({ data: full });
+    render(<StationPanel data={full} onClose={() => {}} />);
+    fireEvent.change(screen.getByRole("combobox", { name: /within/i }), { target: { value: "lectures" } });
+    fireEvent.click(within(screen.getByRole("region", { name: "Try asking" })).getAllByRole("button")[0]!);
+    await waitFor(() => expect(api.ask).toHaveBeenCalledWith("owner", STARTERS[0], undefined));
+    expect((screen.getByRole("combobox", { name: /within/i }) as HTMLSelectElement).value).toBe("");
   });
 
   it("Try asking shows three starters: two ask, one starts the countdown; hidden under 640px", async () => {

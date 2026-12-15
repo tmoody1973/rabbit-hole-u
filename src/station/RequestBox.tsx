@@ -15,11 +15,11 @@ export function RequestBox({ onAnswered, pending }: { onAnswered?: () => void; p
   const [q, setQ] = useState("");
   const [scope, setScope] = useState("");
   const [ans, setAns] = useState<Answer>({ status: "idle" });
-  const run = async (text: string) => {
+  const run = async (text: string, withScope = true) => {
     const question = text.trim();
     if (!question) return;
     setAns({ status: "loading", q: question });
-    const r = await ask(CAMPUS, question, scope || undefined);
+    const r = await ask(CAMPUS, question, withScope && scope ? scope : undefined);
     if ("error" in r) return setAns({ status: "error", error: r.error });
     setAns({ status: "data", q: question, data: r.data });
     if (r.data.building && r.data.building !== "station") flyTo(r.data.building);
@@ -29,7 +29,8 @@ export function RequestBox({ onAnswered, pending }: { onAnswered?: () => void; p
   useEffect(() => {
     if (!pending) return;
     setQ(pending.q);
-    void run(pending.q);
+    setScope(""); // a starter is written to work across everything, whatever the picker was left on
+    void run(pending.q, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending?.n]);
   const busy = ans.status === "loading";
