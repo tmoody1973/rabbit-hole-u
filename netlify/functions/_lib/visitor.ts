@@ -21,6 +21,10 @@ export const validUsername = (raw: string): string | null => {
 const PER_MINUTE = 5; // E6
 const REUSE_HOURS = 24; // E4
 const EXPIRE_DAYS = 7; // E5
+/** Daily spend ceiling (I2): new campuses today, across all visitors. Each enrollment can spend up to the per-campus cap. */
+export const ENROLLS_PER_DAY = 150;
+export const BUSY_TODAY = "The station is busy today. Try again tomorrow.";
+const ENROLLING_REUSE_MINUTES = 10; // I6: a crashed run frees its username after this long
 const MAX_REPOS = 60;
 const MAX_STARS = 120; // E1: fewer stars, fewer tagging batches (50 items each)
 type Step = EnrollStatus["step"];
@@ -70,18 +74,21 @@ async function launch(db: Db, d: EnrollDeps, campusId: string) {
   }
 }
 
-export async function enrollRequest(raw: unknown, d: EnrollDeps): Promise<{ status: 200 | 400; body: EnrollResponse | { message: string } }> {
+export async function enrollRequest(raw: unknown, d: EnrollDeps): Promise<{ status: 200 | 400 | 429; body: EnrollResponse | { message: string } }> {
   const username = validUsername((raw as { username?: string } | null)?.username ?? "");
   if (!username) return { status: 400, body: { message: "That doesn't look like a GitHub username." } };
   const { db } = d;
   const { rows } = await db.query(
     `select id, status from campuses where username = $1
        and ((status = 'ready' and created_at > now() - interval '${REUSE_HOURS} hours')
-         or (status in ('enrolling', 'queued') and created_at > now() - interval '30 minutes'))
+         or (status in ('enrolling', 'queued') and created_at > now() - interval '${ENROLLING_REUSE_MINUTES} minutes'))
      order by created_at desc limit 1`,
     [username],
   );
   if (rows[0]) return { status: 200, body: { campusId: rows[0].id, status: rows[0].status } };
+
+  const today = await db.query("select count(*)::int n from campuses where created_at >= date_trunc('day', now())");
+  if (today.rows[0].n >= ENROLLS_PER_DAY) return { status: 429, body: { message: BUSY_TODAY } };
 
   const campusId = `v_${randomBytes(6).toString("hex")}`;
   const queued = !(await takeSlot(db, username)).ok;

@@ -6,7 +6,7 @@ const fmt = (r: ReceiptT) =>
     r.model,
     `${(r.tokensIn + r.tokensOut).toLocaleString("en-US")} tokens`,
     `${(r.ms / 1000).toFixed(1)} s`,
-    `$${r.costUsd.toFixed(4)}`,
+    ...(r.costUsd == null ? [] : [`$${r.costUsd.toFixed(4)}`]),
   ].join(" · ");
 
 /** A station log slip: one line per model call. */

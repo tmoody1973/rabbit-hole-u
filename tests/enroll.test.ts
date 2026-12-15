@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
-import { claimEnrollment, enrollRequest, enrollStatus, expireVisitors, runEnrollment, validUsername } from "../netlify/functions/_lib/visitor";
+import { ENROLLS_PER_DAY, claimEnrollment, enrollRequest, enrollStatus, expireVisitors, runEnrollment, validUsername } from "../netlify/functions/_lib/visitor";
 import { fakeModel } from "./helpers/fake-model";
 import { freshDb } from "./helpers/pglite";
 
@@ -50,6 +50,25 @@ describe("rate limit and reuse", () => {
     const again = (await enrollRequest({ username: "repeat" }, deps())).body as { campusId: string };
     expect(again.campusId).not.toBe("v_old");
     expect(started).toEqual([again.campusId]);
+  });
+
+  it("I2: past today's enrollment ceiling a new username gets a friendly 429; an existing campus is still reused", async () => {
+    await db.query<any>("insert into campuses (id, username, status, step) values ('v_have', 'havecampus', 'ready', 'done')");
+    await db.query<any>(`insert into campuses (id, username, status, created_at, expires_at)
+      select 'v_bulk' || g, 'bulk' || g, 'ready', date_trunc('day', now()), now() + interval '7 days' from generate_series(1, ${ENROLLS_PER_DAY}) g`);
+    const r = await enrollRequest({ username: "newcomer" }, deps());
+    expect(r.status).toBe(429);
+    expect(r.body).toEqual({ message: "The station is busy today. Try again tomorrow." });
+    expect(started).toEqual([]);
+    expect((await enrollRequest({ username: "havecampus" }, deps())).body).toEqual({ campusId: "v_have", status: "ready" });
+  });
+
+  it("I6: a dead enrolling campus is reused for 10 minutes, not 30", async () => {
+    await db.query<any>("insert into campuses (id, username, status, step, created_at) values ('v_dead', 'crashed', 'enrolling', 'stars', now() - interval '11 minutes')");
+    const again = (await enrollRequest({ username: "crashed" }, deps())).body as { campusId: string };
+    expect(again.campusId).not.toBe("v_dead");
+    await db.query<any>("insert into campuses (id, username, status, step, created_at) values ('v_live', 'working', 'enrolling', 'stars', now() - interval '9 minutes')");
+    expect((await enrollRequest({ username: "working" }, deps())).body).toMatchObject({ campusId: "v_live" });
   });
 
   it("8 parallel enrollments start at most 5 pipelines and queue the rest", async () => {

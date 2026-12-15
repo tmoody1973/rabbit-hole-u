@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
-import { ask } from "../netlify/functions/ask";
+import { ASKS_PER_DAY, BUSY_TODAY, ask, toReceipt } from "../netlify/functions/ask";
 import { extractItemIds } from "../netlify/functions/_lib/citations";
 import { freshDb } from "./helpers/pglite";
 import { scripted, seed } from "./helpers/seed";
@@ -188,6 +188,31 @@ describe("POST /api/ask", () => {
     expect((blocked.body as any).retryInSec).toBeLessThanOrEqual(60);
     const cached = await ask(q("videos from march"), { db, call: m.call });
     expect(cached.status === 200 && cached.body.fromStacks).toBe(true);
+  });
+
+  it("I2: today's classify receipts across all campuses past the ceiling refuse an uncached ask with a friendly 429; cache hits still serve", async () => {
+    const m = scripted({ compose: () => GOOD, examine: () => '{"failing":[]}' });
+    expect((await ask(q("Videos from March"), { db, call: m.call })).status).toBe(200);
+    await db.exec(`insert into receipts (campus_id, purpose, provider, model, tokens_in, tokens_out, ms, cost_usd, created_at)
+      select 'owner', 'classify', 'p', 'm', 1, 1, 1, 0, date_trunc('day', now()) from generate_series(1, ${ASKS_PER_DAY})`);
+    const blocked = await ask(q("zzq a brand new question"), { db, call: m.call });
+    expect(blocked.status).toBe(429);
+    expect(blocked.body).toMatchObject({ message: BUSY_TODAY });
+    const cached = await ask(q("videos from march"), { db, call: m.call });
+    expect(cached.status === 200 && cached.body.fromStacks).toBe(true);
+  });
+
+  it("M1: a campus in error status gets its own message, not 'still enrolling'", async () => {
+    await db.exec("insert into campuses (id, username, status) values ('c-broken','e','error') on conflict do nothing");
+    const r = await ask(q("anything", "c-broken"), { db, call: scripted({}).call });
+    expect(r.status).toBe(409);
+    expect(r.body).toMatchObject({ message: expect.stringMatching(/couldn't finish enrolling/i) });
+    expect((r.body as any).message).not.toMatch(/still enrolling/i);
+  });
+
+  it("M2: a receipt with a null cost omits costUsd instead of showing $0", () => {
+    expect(toReceipt({ provider: "p", model: "m", tokens_in: 1, tokens_out: 1, ms: 1, cost_usd: null, purpose: "compose" })).not.toHaveProperty("costUsd");
+    expect(toReceipt({ provider: "p", model: "m", tokens_in: 1, tokens_out: 1, ms: 1, cost_usd: "0.0021", purpose: "compose" }).costUsd).toBe(0.0021);
   });
 
   it("T9-6: a block drop that leaves a list under its minimum falls back to the template page", async () => {

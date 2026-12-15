@@ -30,11 +30,16 @@ export type AskResult =
   | { status: 400 | 404 | 409 | 422 | 429 | 500 | 502; body: { message: string; retryInSec?: number } };
 
 export const ASKS_PER_MINUTE = 20;
+/** Daily spend ceiling (I2): uncached asks across ALL campuses today. Past it the station is closed until tomorrow. */
+export const ASKS_PER_DAY = 3000;
+export const BUSY_TODAY = "The station is busy today. Try again tomorrow.";
 
+// A null cost (a model missing from the pricing table) leaves the key out, so the slip prints no price instead of $0.
+// ponytail: cast, because Receipt.costUsd is required for the ingest spend cap (ingest/ is out of this wave); the client guards it.
 export const toReceipt = (r: any): Receipt => ({
   via: "Netlify AI Gateway", provider: r.provider, model: r.model, tokensIn: r.tokens_in, tokensOut: r.tokens_out,
-  ms: r.ms, costUsd: Number(r.cost_usd), purpose: r.purpose, ...(r.purpose === "examine" ? { checkedBy: r.model } : {}),
-});
+  ms: r.ms, ...(r.cost_usd == null ? {} : { costUsd: Number(r.cost_usd) }), purpose: r.purpose, ...(r.purpose === "examine" ? { checkedBy: r.model } : {}),
+} as Receipt);
 
 async function saveReceipts(db: Db, campusId: string, pageId: string | null, receipts: Receipt[]) {
   for (const r of receipts) {
@@ -62,6 +67,7 @@ export async function ask(raw: unknown, deps: AskDeps): Promise<AskResult> {
     const { rows } = await db.query("select status, coalesce(expires_at < now(), false) as dead from campuses where id = $1", [campusId]);
     const c = rows[0];
     if (!c || c.status === "expired" || c.dead) return { status: 404, body: { message: "That campus isn't on file." } };
+    if (c.status === "error") return { status: 409, body: { message: "That campus couldn't finish enrolling. Enroll again to retry." } };
     if (c.status !== "ready") return { status: 409, body: { message: "That campus is still enrolling. Try again in a minute." } };
   }
 
@@ -108,6 +114,12 @@ export async function ask(raw: unknown, deps: AskDeps): Promise<AskResult> {
     const retryInSec = Math.max(1, rate[0].wait ?? 60);
     return { status: 429, body: { message: "The station is taking a lot of requests. Try again shortly.", retryInSec } };
   }
+
+  // Daily ceiling across every campus: the rate limit above is per campus, so a script could still drain the gateway credit.
+  const { rows: day } = await db.query(
+    "select count(*)::int n from receipts where purpose = 'classify' and created_at >= date_trunc('day', now())",
+  );
+  if (day[0].n >= ASKS_PER_DAY) return { status: 429, body: { message: BUSY_TODAY } };
 
   // Every model call lands here, so spend is recorded even when the request fails.
   const receipts: Receipt[] = [];
