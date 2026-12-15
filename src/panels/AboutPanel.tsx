@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { HowItsBuilt } from "./HowItsBuilt";
 import { PanelShell } from "./PanelShell";
 
 // Build-time fallback: how many migration folders ship with the app. The live campus payload's
@@ -48,6 +49,7 @@ export function AboutPanel({
           <li>Prose quality gate: sloplint (MIT).</li>
         </ul>
       </Section>
+      <HowItsBuilt />
       <Section title="How the year got in">
         <p>
           {n} migrations built this campus. The owner data lands as database migrations, applied on deploy.
