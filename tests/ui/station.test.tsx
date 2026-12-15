@@ -95,6 +95,9 @@ describe("Station rooms (B6)", () => {
     expect(within(b).getByRole("link", { name: "Listen on PRX" }).getAttribute("href")).toBe(ep2.url);
     expect(within(b).getByRole("link", { name: "Listen on Mixcloud" })).toBeTruthy();
     expect(within(b).getByText(/Rhythm Lab show of Oct 2, 2026/)).toBeTruthy();
+    // M3: Rhythm Lab Radio plays in the page through Mixcloud's widget
+    fireEvent.click(within(b).getByRole("button", { name: /Play Tinashe and more on Mixcloud/ }));
+    expect(b.querySelector("iframe")!.getAttribute("src")).toBe("https://www.mixcloud.com/widget/iframe/?hide_cover=1&feed=%2Frhythmlab%2Frlr-1%2F");
   });
 
   it("episode chips use the station tint (U10)", () => {

@@ -7,6 +7,7 @@ import { BoughtOnAir } from "../station/BoughtOnAir";
 import { Countdown } from "../station/Countdown";
 import { Crate } from "../station/Crate";
 import { EpisodePlayer, ListenLink } from "../station/EpisodePlayer";
+import { MixcloudEmbed } from "../station/MixcloudEmbed";
 import { RecordWall } from "../station/RecordWall";
 import { WrappedCard } from "../station/WrappedCard";
 import { useCountdownRequest } from "../station/countdownSignal";
@@ -178,7 +179,8 @@ function StudioB({ items }: { items: Item[] }) {
                   {d ? `Rhythm Lab show of ${fmtDate(`${d}T00:00:00Z`)}` : fmtDate(m.happenedAt)}
                 </div>
                 <p className="m-0 font-heading font-bold">{m.title}</p>
-                <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <MixcloudEmbed url={m.url} title={m.title} />
                   <ListenLink url={m.url} />
                 </div>
               </div>
