@@ -92,7 +92,10 @@ describe("campus status handling", () => {
 describe("campus payload", () => {
   it("hides the visitor's recent questions but keeps the owner's", async () => {
     await db.query("insert into campuses (id, username, status) values ('v_q','q','ready')");
-    for (const id of ["owner", "v_q"]) await db.query("insert into requests (campus_id, question, normalized) values ($1,'What did I ship?','what did i ship')", [id]);
+    for (const id of ["owner", "v_q"]) {
+      await db.query("insert into pages (id, campus_id, kind, question, openui) values ($1,$2,'answer','What did I ship?','root = X()')", [`pg_${id}`, id]); // I5: a request shows only once it produced a stored answer page
+      await db.query("insert into requests (campus_id, question, normalized, page_id) values ($1,'What did I ship?','what did i ship',$2)", [id, `pg_${id}`]);
+    }
     expect((await campus("v_q", { db }))!.requests).toMatchObject({ last5: [], top: [{ question: "What did I ship?", n: 1 }] });
     expect((await campus("owner", { db }))!.requests.last5).toHaveLength(1);
   });
