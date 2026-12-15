@@ -5,6 +5,7 @@ import type { BuildingId } from "../shared/types";
 import { openTranscript } from "../state/route";
 import { useApp } from "../state/store";
 import { PanelShell } from "./PanelShell";
+import { SEAL_ALT, SEAL_WEB } from "./seal";
 import { CommitteeCards } from "./TranscriptView";
 
 
@@ -55,7 +56,10 @@ export function RegistrarPanel({ data, onClose }: { data: CampusPayload; onClose
   return (
     <PanelShell title="Registrar" subtitle="Course catalog and transcript" tone="green" onClose={onClose}>
       <section aria-label="Degree" className="grid gap-2 rounded-2xl border-2 border-green bg-[#DDEFE4] px-5 py-4">
-        <p className="text-xs font-bold tracking-wide text-green uppercase">Degree conferred</p>
+        <div className="flex items-center gap-3">
+          <img src={SEAL_WEB} alt={SEAL_ALT} width={48} height={48} className="size-12 shrink-0 rounded-full" />
+          <p className="text-xs font-bold tracking-wide text-green uppercase">Degree conferred</p>
+        </div>
         {data.degree ? (
           <>
             <h3 className="font-heading text-xl font-bold">{data.degree.title}</h3>
