@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { safeUrl } from "../openui/safeUrl";
 import type { CampusPayload } from "../shared/api";
 import type { Item } from "../shared/types";
-import { playPreviewThen } from "./audio";
+import { duck, playPreviewThen, unduck } from "./audio";
 import { createCountdown, type CountdownDeps, type CountdownState, type Entry } from "./countdownEngine";
 import { getCountdownRequest, useCountdownRequest } from "./countdownSignal";
 import { resolvePreview } from "./preview";
@@ -33,6 +33,10 @@ function browserSpeak(text: string, done: () => void): () => void {
 
 export const defaultDeps: CountdownDeps = {
   speak: browserSpeak,
+  wait: (ms, done) => {
+    const t = setTimeout(done, ms);
+    return () => clearTimeout(t);
+  },
   resolve: (e) => resolvePreview(e),
   preview: (url, done) => playPreviewThen(url, done),
 };
@@ -77,6 +81,14 @@ export function Countdown({ countdown, byId, deps = defaultDeps }: { countdown: 
   useEffect(() => {
     if (s.phase === "idle") started.current = false;
   }, [s.phase]);
+
+  // One duck for the whole countdown, so a playing episode stays paused through every line and preview.
+  const running = s.phase === "line" || s.phase === "preview";
+  useEffect(() => {
+    if (!running) return;
+    duck("countdown");
+    return () => unduck("countdown");
+  }, [running]);
 
   const start = () => {
     handled = getCountdownRequest();

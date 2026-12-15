@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { safeUrl } from "../openui/safeUrl";
 import { getCampus, type CampusPayload } from "../shared/api";
 import type { Item } from "../shared/types";
@@ -53,7 +53,7 @@ export function StationPanel({ data, onClose }: { data: CampusPayload; onClose: 
   useEffect(() => {
     if (countdownRequest > 0) setOpenRoom("countdown");
   }, [countdownRequest]);
-  const byId = new Map(Object.values(data.buildings).flatMap((b) => b.items).map((i) => [i.id, i]));
+  const byId = useMemo(() => new Map(Object.values(data.buildings).flatMap((b) => b.items).map((i) => [i.id, i])), [data]);
   // N4: the lists come from the database, so re-read the campus after each answer.
   const refresh = () => {
     void getCampus("owner").then((r) => {

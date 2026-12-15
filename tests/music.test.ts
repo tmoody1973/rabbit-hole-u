@@ -85,12 +85,18 @@ function fake() {
   const log: string[] = [];
   let say: (() => void) | null = null;
   let end: ((w: "ended" | "stopped") => void) | null = null;
+  let waiting: (() => void) | null = null;
   const handle = { stop: vi.fn(() => log.push("stop")), hold: vi.fn(() => log.push("hold")), release: vi.fn(() => log.push("release")) };
   const deps: CountdownDeps = {
     speak: (t, done) => {
       log.push(`say ${t}`);
       say = done;
       return () => log.push("cancel-speech");
+    },
+    wait: (_ms, done) => {
+      log.push("wait");
+      waiting = done;
+      return () => log.push("cancel-wait");
     },
     resolve: async (e) => (e.previewUrl ? { url: e.previewUrl } : { searchUrl: "https://music.apple.com/us/search?term=x" }),
     preview: (url, done) => {
@@ -99,7 +105,7 @@ function fake() {
       return handle;
     },
   };
-  return { deps, log, handle, said: () => say!(), ended: (w: "ended" | "stopped" = "ended") => end!(w) };
+  return { deps, log, handle, waited: () => waiting!(), said: () => say!(), ended: (w: "ended" | "stopped" = "ended") => end!(w) };
 }
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -161,13 +167,32 @@ describe("countdown engine (S4)", () => {
     c.resume();
     expect(f.log.filter((l) => l === "say Line 10")).toHaveLength(2);
   });
-  it("an entry without a playable preview is passed over with its search link noted", async () => {
+  it("an entry without a playable preview keeps its search link on the card for a beat, then moves on", async () => {
     const f = fake();
-    const c = createCountdown([{ ...entries[0]!, previewUrl: null }], f.deps);
+    const c = createCountdown([{ ...entries[1]!, previewUrl: null }, { ...entries[0]!, previewUrl: null }], f.deps);
     c.start();
     f.said();
     await flush();
+    expect(c.state.pos).toBe(0);
+    expect(c.state.searchUrl).toBe("https://music.apple.com/us/search?term=x"); // still showing, not cleared in the same tick
+    f.waited();
+    expect(c.state.pos).toBe(1);
+    expect(c.state.searchUrl).toBeNull();
+    f.said();
+    await flush();
+    expect(c.state.searchUrl).not.toBeNull();
+    f.waited();
     expect(c.state.phase).toBe("done");
+  });
+  it("skip leaves a no-preview card at once and cancels its wait", async () => {
+    const f = fake();
+    const c = createCountdown([{ ...entries[1]!, previewUrl: null }, { ...entries[0]!, previewUrl: null }], f.deps);
+    c.start();
+    f.said();
+    await flush();
+    c.skip();
+    expect(c.state.pos).toBe(1);
+    expect(f.log).toContain("cancel-wait");
   });
   it("a preview cut off by something else pauses the countdown instead of racing on", async () => {
     const f = fake();

@@ -18,6 +18,8 @@ export interface PreviewHandle {
 export interface CountdownDeps {
   /** Speak `text`, then call `done`. Returns a cancel function. */
   speak(text: string, done: () => void): () => void;
+  /** Call `done` after `ms` (how long a card with no preview shows its search link). Returns a cancel function. */
+  wait(ms: number, done: () => void): () => void;
   resolve(e: Entry): Promise<Resolved>;
   /** Play a preview; `done("ended")` when it finishes, `done("stopped")` when something else cut it off. */
   preview(url: string, done: (why: PreviewEnd) => void): PreviewHandle | null;
@@ -31,6 +33,9 @@ export interface CountdownState {
   /** The current entry has no playable preview: a search link stands in. */
   searchUrl: string | null;
 }
+
+/** How long an entry without a preview stays up, so its "Find on Apple Music" link can be read and used. */
+export const NO_PREVIEW_MS = 5000;
 
 export function createCountdown(entries: Entry[], deps: CountdownDeps) {
   const order = [...entries].sort((a, b) => b.rank - a.rank);
@@ -60,7 +65,8 @@ export function createCountdown(entries: Entry[], deps: CountdownDeps) {
       if (my !== token) return;
       if ("searchUrl" in r) {
         set({ searchUrl: r.searchUrl });
-        return enter(pos + 1);
+        cancelSpeech = deps.wait(NO_PREVIEW_MS, () => my === token && enter(pos + 1));
+        return;
       }
       handle = deps.preview(r.url, (why) => {
         if (my !== token) return;
@@ -102,7 +108,12 @@ export function createCountdown(entries: Entry[], deps: CountdownDeps) {
         token++; // the line restarts on resume
         cancelSpeech?.();
         cancelSpeech = null;
-      } else handle?.hold();
+      } else if (handle) handle.hold();
+      else {
+        token++; // waiting on a no-preview card: the entry restarts on resume
+        cancelSpeech?.();
+        cancelSpeech = null;
+      }
     },
     resume() {
       if (!s.paused) return;

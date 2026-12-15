@@ -7,7 +7,7 @@ import { audio as seam, setAudioController } from "../shared/audio";
 
 export const RATES = [0.75, 1, 1.25, 1.5, 2] as const;
 export type Rate = (typeof RATES)[number];
-export type DuckReason = "video" | "preview" | "voice";
+export type DuckReason = "video" | "preview" | "voice" | "countdown";
 
 export interface AudioSource {
   /** An https audio file on an allowlisted host (safeMediaUrl). */

@@ -71,6 +71,7 @@ describe("playPreviewThen at a natural end", () => {
         d();
         return () => {};
       },
+      wait: () => () => {},
       resolve: async () => ({ url: URL1 }),
       preview: (u, d) => ctl.playPreviewThen(u, d),
     };

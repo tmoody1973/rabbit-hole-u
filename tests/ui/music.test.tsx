@@ -5,7 +5,7 @@ import { StationPanel } from "../../src/panels/StationPanel";
 import type { CampusPayload } from "../../src/shared/api";
 import type { Item } from "../../src/shared/types";
 import { getState, resetStore } from "../../src/state/store";
-import { resetAudio } from "../../src/station/audio";
+import { getAudio, resetAudio } from "../../src/station/audio";
 import { BoughtOnAir } from "../../src/station/BoughtOnAir";
 import { Countdown } from "../../src/station/Countdown";
 import { Crate } from "../../src/station/Crate";
@@ -151,7 +151,7 @@ describe("Wrapped card (S10)", () => {
 describe("Countdown player (S4)", () => {
   const entries = Array.from({ length: 10 }, (_, i) => ({ rank: i + 1, itemId: `t${i + 1}`, score: 21 + i, line: `Line ${i + 1}`, previewUrl: P(i + 1) }));
   const byId = new Map(entries.map((e) => [e.itemId, item(e.itemId, "rhythm_lab", `Artist ${e.rank} - Song ${e.rank}`, "2026-01-01T00:00:00Z", { artist: `Artist ${e.rank}` })]));
-  const deps = (): CountdownDeps => ({ speak: (_t, done) => { setTimeout(done, 0); return () => {}; }, resolve: async (e) => ({ url: e.previewUrl! }), preview: () => ({ stop() {}, hold() {}, release() {} }) });
+  const deps = (): CountdownDeps => ({ wait: () => () => {}, speak: (_t, done) => { setTimeout(done, 0); return () => {}; }, resolve: async (e) => ({ url: e.previewUrl! }), preview: () => ({ stop() {}, hold() {}, release() {} }) });
 
   it("starts from the countdown request, shows each card's score, skip advances, and it ends after entry 1", async () => {
     const d = deps();
@@ -171,6 +171,31 @@ describe("Countdown player (S4)", () => {
     const d = deps();
     render(<Countdown countdown={entries} byId={byId} deps={d} />);
     act(() => requestCountdown());
+    expect(screen.getByTestId("countdown-rank").textContent).toBe("10");
+  });
+  it("holds one duck from start to the end, so an episode is not resumed between entries (I9)", async () => {
+    const d = deps();
+    render(<Countdown countdown={entries} byId={byId} deps={d} />);
+    expect(getAudio().ducks).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: /Play the countdown/ }));
+    expect(getAudio().ducks).toContain("countdown");
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    expect(getAudio().ducks).toContain("countdown");
+    for (let i = 0; i < 9; i++) fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    expect(screen.getByText(/That was the countdown/)).toBeTruthy();
+    expect(getAudio().ducks).toEqual([]);
+  });
+  it("releases the duck when the player goes away mid-countdown", () => {
+    const { unmount } = render(<Countdown countdown={entries} byId={byId} deps={deps()} />);
+    fireEvent.click(screen.getByRole("button", { name: /Play the countdown/ }));
+    unmount();
+    expect(getAudio().ducks).toEqual([]);
+  });
+  it("an entry with no preview shows its Find on Apple Music link (I9c)", async () => {
+    const d = { ...deps(), resolve: async () => ({ searchUrl: "https://music.apple.com/us/search?term=x" }) };
+    render(<Countdown countdown={entries} byId={byId} deps={d} />);
+    fireEvent.click(screen.getByRole("button", { name: /Play the countdown/ }));
+    await waitFor(() => expect(screen.getByRole("link", { name: /Apple Music/ }).getAttribute("href")).toBe("https://music.apple.com/us/search?term=x"));
     expect(screen.getByTestId("countdown-rank").textContent).toBe("10");
   });
   it("pause then resume", () => {

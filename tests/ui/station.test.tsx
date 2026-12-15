@@ -130,6 +130,14 @@ describe("Station rooms (B6)", () => {
     fireEvent.click(within(c).getByRole("button", { name: /Play the countdown/ }));
     expect(within(c).getByTestId("countdown-rank").textContent).toBe("10");
   });
+
+  it("a running countdown survives the panel re-rendering (byId is memoized)", () => {
+    const { rerender } = render(<StationPanel data={full} onClose={() => {}} />);
+    open(/Countdown/);
+    fireEvent.click(within(room(/Countdown/)).getByRole("button", { name: /Play the countdown/ }));
+    rerender(<StationPanel data={full} onClose={() => {}} />);
+    expect(within(room(/Countdown/)).getByTestId("countdown-rank").textContent).toBe("10");
+  });
 });
 
 describe("Studio A request line (S1, N4, U9)", () => {
