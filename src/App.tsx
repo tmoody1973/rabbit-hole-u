@@ -149,7 +149,7 @@ function CampusApp() {
           onEnrolled={(id, username) => { setEnrollOpen(false); setCampus(id, username); }}
         />
       )}
-      {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} migrationCount={campus.status === "data" ? campus.data.migrations?.count : undefined} restoreFocus={() => aboutLink.current} />}
+      {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} onWelcome={() => { setAboutOpen(false); setWelcomeOpen(true); }} migrationCount={campus.status === "data" ? campus.data.migrations?.count : undefined} restoreFocus={() => aboutLink.current} />}
       {welcomeOpen && (
         <WelcomePopup
           onClose={closeWelcome}

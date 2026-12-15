@@ -65,3 +65,13 @@ describe("the welcome popup", () => {
     expect(f.onClose).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("reopening", () => {
+  it("the About panel offers the welcome again", async () => {
+    const { AboutPanel } = await import("../../src/panels/AboutPanel");
+    const onWelcome = vi.fn();
+    render(<AboutPanel onClose={() => {}} onWelcome={onWelcome} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show the welcome again" }));
+    expect(onWelcome).toHaveBeenCalled();
+  });
+});

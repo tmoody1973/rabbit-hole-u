@@ -52,16 +52,16 @@ export function CampusHeader({ counts, courses, children }: { counts: Counts; co
   const lens = useApp((s) => s.lens);
   const line = lensLine(lens, courses);
   return (
-    <header className="pointer-events-auto fixed top-0 z-10 flex items-center gap-3 border-ink bg-paper px-4 py-2.5 max-md:top-3 max-md:left-3 max-md:rounded-2xl max-md:border-2 md:inset-x-0 md:gap-4 md:border-b-2 md:px-6">
-      <img src={SEAL_WEB} alt={SEAL_ALT} width={32} height={32} className="size-8 shrink-0 rounded-full md:size-10" />
-      <div>
+    <header className="pointer-events-auto fixed top-0 z-10 flex items-center gap-3 border-ink bg-paper px-4 py-2.5 max-md:gap-2 max-md:top-3 max-md:left-3 max-md:rounded-2xl max-md:border-2 md:inset-x-0 md:gap-4 md:border-b-2 md:px-6">
+      <img src={SEAL_WEB} alt={SEAL_ALT} width={32} height={32} className="size-6 shrink-0 rounded-full md:size-10" />
+      <div className="min-w-0">
         <h1 className="font-heading text-xl leading-tight font-bold md:text-2xl">Rabbit Hole U</h1>
-        <p data-lens-line={line ? "on" : "off"} className={`text-xs leading-tight ${line ? "font-semibold text-teal" : "text-slate"}`}>
+        <p data-lens-line={line ? "on" : "off"} className={`text-xs leading-tight max-md:truncate ${line ? "font-semibold text-teal" : "text-slate"}`}>
           {line ?? "Tarik Moody’s 2026, as a campus"}
         </p>
       </div>
       <StatusStrip counts={counts} className="hidden overflow-x-auto md:flex" />
-      <div className="md:ml-auto">{children}</div>
+      <div className="max-md:shrink-0 max-md:whitespace-nowrap md:ml-auto">{children}</div>
     </header>
   );
 }

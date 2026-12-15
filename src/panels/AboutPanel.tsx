@@ -25,14 +25,22 @@ export function AboutPanel({
   onClose,
   migrationCount,
   restoreFocus,
+  onWelcome,
 }: {
   onClose: () => void;
+  /** Reopens the welcome popup (closing this panel first). */
+  onWelcome?: () => void;
   migrationCount?: number;
   restoreFocus?: () => HTMLElement | null;
 }) {
   const n = migrationCount ?? BUILT_MIGRATIONS;
   return (
     <PanelShell id="rhu-about" title="About Rabbit Hole U" eyebrow="Colophon" tone="slate" onClose={onClose} restoreFocus={restoreFocus}>
+      {onWelcome && (
+        <button type="button" onClick={onWelcome} className="w-fit rounded-full border-2 border-ink px-4 py-1.5 text-sm font-bold hover:bg-ink/5">
+          Show the welcome again
+        </button>
+      )}
       <Section title="Where the year comes from">
         <p>
           GitHub repos and stars, YouTube playlists and transcripts, Devpost entries, Audible, Apple purchases,
