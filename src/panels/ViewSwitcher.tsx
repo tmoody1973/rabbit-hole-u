@@ -21,6 +21,7 @@ export function ViewSwitcher() {
     const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!d) return;
     e.preventDefault();
+    e.stopPropagation(); // the walking views read arrows as movement: this press only moves the choice
     const next = MODES[(MODES.findIndex((m) => m.id === view) + d + MODES.length) % MODES.length];
     setView(next.id);
     e.currentTarget.querySelector<HTMLElement>(`[data-view="${next.id}"]`)?.focus();

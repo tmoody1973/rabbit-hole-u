@@ -69,6 +69,9 @@ export function placeCard(target: Rect, w: number, h: number, vw: number, vh: nu
 
 
 // ---- Default framing (item 7) -------------------------------------------------------------------------------
+/** Orbit near plane: 3 when close in (the tower beside the camera), 6 out wide (ground decals). Switches at 30 and back at 34, so a camera hovering on the line does not flip every frame. */
+export const nearFor = (distance: number, current: number) => (distance < 30 ? 3 : distance > 34 ? 6 : current);
+
 /** X1 zoom limits, shared with CameraRig. */
 export const DISTANCE: [number, number] = [20, 90];
 const HOME_POLAR = (50 * Math.PI) / 180;

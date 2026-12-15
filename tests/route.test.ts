@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BUILDINGS, type Step } from "../src/scene/layout";
 import { WALK_BOUNDS, doorsFor, obstacles, resolveMove } from "../src/scene/collision";
-import { approachPoint, routeTo } from "../src/scene/route";
+import { approachPoint, routeStats, routeTo } from "../src/scene/route";
 import type { BuildingId } from "../src/shared/types";
 
 const steps = Object.fromEntries(Object.keys(BUILDINGS).map((id) => [id, 1])) as Record<BuildingId, Step>;
@@ -38,18 +38,18 @@ describe("routeTo", () => {
   });
 });
 
-describe("routeTo cost", () => {
-  it("the blocked grid is built once per box list: later requests are much cheaper than the first", () => {
-    const cold = obstacles(steps); // a fresh list, so nothing is cached for it
-    const go = () => {
-      const t = performance.now();
-      routeTo(SPAWN, approachPoint("library", doors.library), cold, WALK_BOUNDS);
-      return performance.now() - t;
-    };
-    const first = go();
-    const later = Math.min(go(), go(), go());
-    console.log(`routeTo first ${first.toFixed(1)} ms, cached ${later.toFixed(1)} ms`);
-    expect(later).toBeLessThan(first * 0.5);
-    expect(routeTo(SPAWN, approachPoint("library", doors.library), cold, WALK_BOUNDS).length).toBeGreaterThan(0);
+describe("routeTo cache", () => {
+  it("builds the blocked grid once per box list, and again for a different list", () => {
+    const list = obstacles(steps);
+    const other = obstacles(steps); // equal contents, different list
+    const to = approachPoint("library", doors.library);
+    const before = routeStats.gridBuilds;
+    routeTo(SPAWN, to, list, WALK_BOUNDS);
+    routeTo(SPAWN, to, list, WALK_BOUNDS);
+    routeTo(to, SPAWN, list, WALK_BOUNDS);
+    expect(routeStats.gridBuilds - before).toBe(1);
+    expect(routeTo(SPAWN, to, list, WALK_BOUNDS).length).toBeGreaterThan(0);
+    routeTo(SPAWN, to, other, WALK_BOUNDS);
+    expect(routeStats.gridBuilds - before).toBe(2);
   });
 });

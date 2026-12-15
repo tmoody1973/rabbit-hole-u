@@ -15,6 +15,17 @@ const DECAL = "/textures/crewneck-ink.png";
 const TABS_H = 3.4; // 1.6x the first pass so the mascot reads in the default view
 
 /** What `window.__game.observe()` reports about Tabs's animation and outfit. */
+/**
+ * Starts the idle clip and returns the cleanup. Playing lives here, not in the rig's memo: React's dev StrictMode runs
+ * the effect, its cleanup (which stops every action) and the effect again on the same rig, and a rig whose idle was
+ * started only once would stay frozen in the bind pose.
+ */
+export function bindMixer(rig: { mixer: THREE.AnimationMixer; actions: { idle: THREE.AnimationAction }; root: THREE.Object3D }) {
+  rig.actions.idle.play();
+  // Stop only: uncaching the root would kill these action objects, and a StrictMode remount plays them again.
+  return () => void rig.mixer.stopAllAction();
+}
+
 export const tabsStatus = { clip: "idle", timeScale: 1, stride: null as number | null, outfit: null as string | null };
 
 /** A small prop that follows a bone but stays upright, sized by its largest dimension. */
@@ -71,7 +82,6 @@ export function Tabs() {
     };
     actions.wave.setLoop(THREE.LoopOnce, 1);
     actions.wave.clampWhenFinished = true;
-    actions.idle.play();
     const head = model.getObjectByName("mixamorigHeadTop_End") ?? null;
     const hand = model.getObjectByName("mixamorigRightHand") ?? null;
     return { root, mixer, actions, sk, base, stride, head, hand };
@@ -104,10 +114,10 @@ export function Tabs() {
   useEffect(() => {
     sceneStatus.tabs = true;
     tabsStatus.stride = rig.stride;
+    const unbind = bindMixer(rig);
     return () => {
       sceneStatus.tabs = false;
-      rig.mixer.stopAllAction();
-      rig.mixer.uncacheRoot(rig.root.children[0]);
+      unbind();
     };
   }, [rig]);
 

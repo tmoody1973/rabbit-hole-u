@@ -22,8 +22,10 @@ export function PaToast({ data }: { data: CampusPayload | undefined }) {
   const lines = data?.paLines;
   const wait = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Held back a moment so it does not talk over the lens announcement or the tour card's count.
-  const say = (b: BuildingId | null) => {
+  const source = useRef<"panel" | "lens">("panel");
+  const say = (b: BuildingId | null, from: "panel" | "lens") => {
     clearTimeout(wait.current);
+    source.current = from;
     wait.current = setTimeout(() => speak(b), ANNOUNCE_DELAY_MS);
   };
   useEffect(() => () => clearTimeout(wait.current), []);
@@ -40,17 +42,22 @@ export function PaToast({ data }: { data: CampusPayload | undefined }) {
   const first = useRef(true);
   useEffect(() => {
     if (first.current) return void (first.current = false);
-    if (selected) say(selected);
+    if (selected) say(selected, "panel");
+    else if (source.current === "panel") clearTimeout(wait.current); // the panel closed before the line was due
   }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
   const lensKey = lens.kind === "course" ? `c:${lens.courseId}` : lens.kind;
   const firstLens = useRef(true);
   useEffect(() => {
     if (firstLens.current) return void (firstLens.current = false);
-    if (lens.kind === "off" || !data) return;
+    if (lens.kind === "off") {
+      if (source.current === "lens") clearTimeout(wait.current);
+      return;
+    }
+    if (!data) return;
     // The building the lens makes most of.
     const counts = statusCounts(data, lens);
     const top = STRIP.map((s) => s.id).sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0))[0];
-    say(top ?? null);
+    say(top ?? null, "lens");
   }, [lensKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!msg) return;

@@ -9,6 +9,8 @@ const CLEARANCE = 0.55;
 /** Where Tabs stands to "go in": just outside the door, inside the door's reach. */
 export const approachPoint = (id: BuildingId, door: V2): V2 => toWorld(door, BUILDINGS[id].rot, [0, 1]);
 
+/** Counted so a test can see the cache working without timing anything. */
+export const routeStats = { gridBuilds: 0 };
 const grids = new WeakMap<Box[], { bounds: Box; grid: Uint8Array }>();
 
 /**
@@ -32,6 +34,7 @@ export function routeTo(from: V2, to: V2, boxes: Box[], bounds: Box): V2[] {
   // The grid depends only on the boxes (rebuilt when a size step changes), so build it once per box list and copy it.
   let cached = grids.get(boxes);
   if (!cached || cached.bounds !== bounds) {
+    routeStats.gridBuilds++;
     const grid = new Uint8Array(nx * nz);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) grid[j * nx + i] = blockedAt(centre(i, j)) ? 1 : 0;
     grids.set(boxes, (cached = { bounds, grid }));

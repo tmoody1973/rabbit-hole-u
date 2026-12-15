@@ -155,6 +155,14 @@ const end = () => {
   setTrailWalking(false);
 };
 
+/** Stops Tabs where it is: no goal, route or request left, so arriving somewhere never opens a building, then door behaviour is normal again. */
+export function stopAutopilot() {
+  walk.goal = null;
+  walk.request = null;
+  walk.route = [];
+  walk.quiet = false;
+}
+
 /** Moves Tabs stop to stop in date order, pausing at each while its row highlights, then to the Workshop. Renders nothing. */
 function TrailWalker({ plan }: { plan: TrailPlan | null }) {
   const walking = useApp((s) => s.trailWalking);
@@ -167,10 +175,7 @@ function TrailWalker({ plan }: { plan: TrailPlan | null }) {
     return () => {
       // Hidden, closed or replaced mid-walk: stop Tabs where it is. Clear the autopilot first, so arriving
       // somewhere never opens a building, and only then let normal door behaviour back in.
-      walk.goal = null;
-      walk.request = null;
-      walk.route = [];
-      walk.quiet = false;
+      stopAutopilot();
     };
   }, [walking, plan]);
   useFrame(() => {

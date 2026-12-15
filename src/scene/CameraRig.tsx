@@ -5,7 +5,7 @@ import { OrbitControls } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { getState, useApp } from "../state/store";
 import { BUILDINGS } from "./layout";
-import { DISTANCE, frameTarget, homeFor, isSheet, panelFor, type Panel } from "./framing";
+import { DISTANCE, nearFor, frameTarget, homeFor, isSheet, panelFor, type Panel } from "./framing";
 
 /** X1 limits. */
 const POLAR: [number, number] = [THREE.MathUtils.degToRad(20), THREE.MathUtils.degToRad(70)];
@@ -165,7 +165,7 @@ export function CameraRig() {
     }
     // Close in, pull the near plane in too, so the tower beside the camera is not sliced; far out the ground decals need 6.
     const cam = camera as THREE.PerspectiveCamera;
-    const near = camera.position.distanceTo(c.target) < 30 ? 3 : 6;
+    const near = nearFor(camera.position.distanceTo(c.target), cam.near);
     if (cam.near !== near) {
       cam.near = near;
       cam.updateProjectionMatrix();

@@ -87,3 +87,13 @@ describe("placeCard", () => {
     expect(x).toBeGreaterThanOrEqual(0);
   });
 });
+
+import { nearFor } from "../src/scene/framing";
+describe("orbit near plane hysteresis", () => {
+  it("goes in below 30, out above 34, and holds in between", () => {
+    expect(nearFor(25, 6)).toBe(3);
+    expect(nearFor(32, 3)).toBe(3);
+    expect(nearFor(32, 6)).toBe(6);
+    expect(nearFor(35, 3)).toBe(6);
+  });
+});

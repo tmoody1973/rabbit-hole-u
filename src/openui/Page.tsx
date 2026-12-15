@@ -11,19 +11,22 @@ export function Page({
   receipts,
   fromStacks = false,
   isStreaming = false,
+  id = "",
 }: {
   openui: string;
   receipts: ReceiptT[];
   fromStacks?: boolean;
   isStreaming?: boolean;
+  /** Identity of the page: a new page resets the error boundary; changing text while streaming does not. */
+  id?: string;
 }) {
   const [attempt, setAttempt] = useState(0);
   return (
     <div className="grid gap-4">
       {openui.trim() ? (
-        // Keyed by the page text, so a new page never inherits the last one's error; Retry redraws the same one.
+        // Keyed by the page id and the retry count, never the text: streaming chunks must not remount the renderer.
         <ErrorBoundary
-          key={`${attempt}:${openui}`}
+          key={`${attempt}:${id}`}
           fallback={
             <p role="alert" className="text-slate">
               This page could not be drawn.{" "}

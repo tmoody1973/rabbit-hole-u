@@ -79,10 +79,10 @@ export function useApp<T>(selector: (s: AppState) => T): T {
   return useSyncExternalStore(subscribe, () => selector(state));
 }
 
-/** Opening a building counts as visiting it (U2, U4). */
 /** True while a panel hands focus back to its opener: that focus is bookkeeping, so it must not light the ring or hover card. */
 export const focusGuard = { restoring: false };
 
+/** Opening a building counts as visiting it (U2, U4). */
 export const select = (b: BuildingId | null) => {
   if (b) markVisited(b);
   set({ selected: b });
