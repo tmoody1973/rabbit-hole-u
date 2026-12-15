@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { safeUrl } from "../openui/safeUrl";
 import type { CampusPayload } from "../shared/api";
 import type { Item } from "../shared/types";
-import { duck, playPreviewThen, primePreview, unduck } from "./audio";
+import { duck, isDucked, playPreviewThen, primePreview, unduck } from "./audio";
 import { createCountdown, type CountdownDeps, type CountdownState, type Entry } from "./countdownEngine";
 import { getCountdownRequest, useCountdownRequest } from "./countdownSignal";
 import { resolvePreview } from "./preview";
@@ -17,6 +17,8 @@ export function browserSpeak(text: string, done: () => void): () => void {
     const t = setTimeout(done, 0);
     return () => clearTimeout(t);
   }
+  // A voice session owns the speakers (rule 6): hold the countdown where it is instead of talking over the host.
+  if (isDucked("voice")) return () => {};
   const u = new SpeechSynthesisUtterance(text);
   speaking = u;
   let finished = false;
@@ -25,6 +27,7 @@ export function browserSpeak(text: string, done: () => void): () => void {
   const end = () => {
     clearTimeout(watchdog);
     if (speaking === u) speaking = null;
+    if (isDucked("voice")) return; // cancelling speech for the host fires onend; that is not the line finishing
     if (!finished) {
       finished = true;
       done();

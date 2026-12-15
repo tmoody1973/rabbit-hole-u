@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { audio as seam } from "../src/shared/audio";
 import * as ctl from "../src/station/audio";
+import { browserSpeak } from "../src/station/Countdown";
 import { openSession } from "../src/station/session";
 
 class FakeAudio extends EventTarget {
@@ -55,5 +56,40 @@ describe("C1: a voice session silences everything else (rule 6)", () => {
     s.stop();
     seam.play(PREVIEW);
     expect(FakeAudio.all.some((a) => !a.paused)).toBe(true);
+  });
+});
+
+describe("I-1: the countdown's spoken line holds still during a voice session", () => {
+  const stubSpeech = () => {
+    const speak = vi.fn();
+    vi.stubGlobal("speechSynthesis", { cancel: vi.fn(), speak });
+    vi.stubGlobal("SpeechSynthesisUtterance", class { onend: (() => void) | null = null; onerror: (() => void) | null = null; constructor(public text: string) {} });
+    return speak;
+  };
+  it("does not speak, and does not advance, while on air", () => {
+    const speak = stubSpeech();
+    const done = vi.fn();
+    const s = openSession(handlers());
+    browserSpeak("Number three", done);
+    expect(speak).not.toHaveBeenCalled();
+    expect(done).not.toHaveBeenCalled();
+    s.stop();
+  });
+  it("ignores the ended event that cancelling speech fires when the session opens", () => {
+    const speak = stubSpeech();
+    const done = vi.fn();
+    browserSpeak("Number three", done);
+    const u = speak.mock.calls[0]![0] as { onend: () => void };
+    const s = openSession(handlers());
+    u.onend();
+    expect(done).not.toHaveBeenCalled();
+    s.stop();
+  });
+  it("still advances normally with no voice session", () => {
+    const speak = stubSpeech();
+    const done = vi.fn();
+    browserSpeak("Number three", done);
+    (speak.mock.calls[0]![0] as { onend: () => void }).onend();
+    expect(done).toHaveBeenCalledTimes(1);
   });
 });

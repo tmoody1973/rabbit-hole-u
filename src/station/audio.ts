@@ -166,6 +166,11 @@ export function close(): void {
 }
 
 // ---- ducking (M6) ----
+/** True while something (the voice session, a lecture) holds this duck. */
+export function isDucked(reason: DuckReason): boolean {
+  return ducks.has(reason);
+}
+
 export function duck(reason: DuckReason): void {
   if (!ducks.size && el && !el.paused) {
     resumeAt = el.currentTime;
