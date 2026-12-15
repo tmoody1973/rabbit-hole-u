@@ -30,7 +30,7 @@ type RoomId = "a" | "countdown" | "b" | "stacks" | "wall" | "log";
 // Tiles, as on the Station board: Studio A (dark) and the year-end special (pink) lead, the rest follow.
 const ROOMS: { id: RoomId; name: string; eyebrow: string; title: string; blurb: string; tile: string; wide?: boolean }[] = [
   { id: "a", name: "Studio A: the request line", eyebrow: "Studio A", title: "The request line", blurb: "Go on air and ask out loud", tile: "bg-ink text-paper border-ink" },
-  { id: "countdown", name: "Year-end countdown", eyebrow: "Year-end special", title: "Play the countdown", blurb: "Top ten of 2026, about two minutes", tile: "bg-[#FFE2D9] text-ink border-red" },
+  { id: "countdown", name: "Year-end countdown", eyebrow: "Year-end special", title: "Play the countdown", blurb: "Top ten new releases of 2026, about two minutes", tile: "bg-[#FFE2D9] text-ink border-red" },
   { id: "wall", name: "The record wall", eyebrow: "The record wall", title: "Your year in music", blurb: "Top songs with 30-second previews, the Rhythm Lab crate and Wrapped", tile: "bg-white text-ink border-[#D9CBAA]", wide: true },
   { id: "b", name: "Studio B: made here", eyebrow: "Studio B: made here", title: "Shows Tarik produced", blurb: "This Bites and Rhythm Lab Radio", tile: "bg-white text-ink border-[#D9CBAA]" },
   { id: "stacks", name: "The stacks: saved episodes", eyebrow: "The stacks: saved episodes", title: "In rotation", blurb: "Podcast episodes saved this year", tile: "bg-white text-ink border-[#D9CBAA]" },
