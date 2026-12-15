@@ -22,17 +22,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const IDS = ["crewneck", "hoodie", "tee", "cap", "tote", "mug", "sticker"];
+const IDS = ["crewneck", "hoodie", "tee", "cap", "tote", "mug", "sticker", "beanie"];
 const root = join(__dirname, "..", "..");
 const zone = (timeZone: string) =>
   vi.spyOn(Intl, "DateTimeFormat").mockImplementation(() => ({ resolvedOptions: () => ({ timeZone }) }) as Intl.DateTimeFormat);
 
 describe("K2: the shelf", () => {
-  it("lists the seven items, each with a photo, a name and a price", () => {
+  it("lists the eight items, each with a photo, a name and a price", () => {
     render(<BookstorePanel onClose={() => {}} />);
     expect(MERCH.map((m) => m.id)).toEqual(IDS);
     const cards = screen.getAllByRole("article");
-    expect(cards).toHaveLength(7);
+    expect(cards).toHaveLength(8);
     for (const [i, m] of MERCH.entries()) {
       const card = within(cards[i]!);
       expect(card.getByRole("heading", { name: m.name })).toBeTruthy();
@@ -61,14 +61,14 @@ describe("K2: the shelf", () => {
     select("bookstore");
     render(<BuildingPanel state={{ status: "loading" }} />);
     expect(screen.getByRole("heading", { name: "Bookstore" })).toBeTruthy();
-    expect(screen.getAllByRole("article")).toHaveLength(7);
+    expect(screen.getAllByRole("article")).toHaveLength(8);
   });
 });
 
 describe("K4: Buy is an outbound link and nothing else", () => {
   it("each Buy's rendered href is the store address, in a new tab with noopener noreferrer", () => {
     render(<BookstorePanel onClose={() => {}} />);
-    expect(screen.getAllByRole("link", { name: /^Buy / })).toHaveLength(7);
+    expect(screen.getAllByRole("link", { name: /^Buy / })).toHaveLength(8);
     for (const m of MERCH) {
       const a = screen.getByRole("link", { name: `Buy ${m.name}` });
       expect(a.tagName).toBe("A");

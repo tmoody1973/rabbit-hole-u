@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { BuildingId } from "../shared/types";
 import { safeStorage } from "../shared/safeStorage";
 
-export type MerchId = "crewneck" | "hoodie" | "tee" | "cap" | "tote" | "mug" | "sticker";
+export type MerchId = "crewneck" | "hoodie" | "tee" | "cap" | "tote" | "mug" | "sticker" | "beanie";
 export type Outfit = MerchId | null;
 /** The four sweater colours Tabs can wear (K3). */
 export type SweaterColor = "teal" | "brick" | "cream" | "ink";

@@ -7,9 +7,10 @@ import type { MerchId, SweaterColor } from "../state/store";
  *   2. priceUsd on each item: the prices are guesses; set them to what you charge in the Quick Store, then set
  *      PRICES_CONFIRMED = true (until then no number is shown).
  *   3. photo on each item: public/merch/*.jpg are the real Printful mockups (front shots, 800 px, under 80 KB).
- *      TODO: cap.jpg is the final head-only art, but Printful's embroidery thread palette renders the teal as royal blue;
- *      accepted unless Tarik picks a thread colour (the cap may also be regenerated slightly larger).
- *   4. Then un-skip the test "merch has per-product urls and confirmed prices" in tests/ui/bookstore.test.tsx.
+ *      Embroidery thread colour renders the teal as royal blue on the cap and beanie; accepted unless Tarik picks another.
+ *   4. Add the beanie and cap to the Printful Quick Store, supply their product URLs and prices (thread colour renders
+ *      teal as royal blue). The beanie is photo only: no try-on, no 3D.
+ *   5. Then un-skip the test "merch has per-product urls and confirmed prices" in tests/ui/bookstore.test.tsx.
  * The app sells nothing: Buy is an outbound link to the store, and the shop holds no order or money code.
  */
 export const QUICK_STORE_URL = "https://rabbitholeuniversity.printful.me/";
@@ -25,7 +26,7 @@ export interface MerchItem {
   priceUsd: number;
   photo: string;
   storeUrl: string;
-  /** Try it on Tabs: sweaters print, the cap and tote are props; the mug and sticker are shelf only. */
+  /** Try it on Tabs: sweaters print, the cap and tote are props; the mug, sticker and beanie are shelf only. */
   wearable: boolean;
   /** The outfit the store switches to; the same as `id` for every wearable. */
   outfit?: MerchId;
@@ -50,6 +51,7 @@ export const MERCH: readonly MerchItem[] = [
   item("tote", "Tote bag", 22, true),
   item("mug", "Mug", 16, false),
   item("sticker", "Sticker", 4, false),
+  item("beanie", "Cuffed Beanie", 24, false), // Yupoong 1501KC, embroidered Tabs head; photo only, no try-on or 3D
 ];
 
 // ponytail: time-zone heuristic, no geolocation. Names every IANA zone the US uses; a US traveller whose device is

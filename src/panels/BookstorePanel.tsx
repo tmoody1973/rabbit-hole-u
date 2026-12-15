@@ -6,7 +6,7 @@ import { resetOutfit, setOutfit, setOutfitColor, useApp, type SweaterColor } fro
 
 const BTN = "inline-flex min-h-12 items-center justify-center rounded-full px-4 text-sm font-semibold";
 
-/** K2 to K6: seven items; wearables can be tried on Tabs; Buy is an outbound link to the Quick Store, nothing more. */
+/** K2 to K6: eight items; wearables can be tried on Tabs; Buy is an outbound link to the Quick Store, nothing more. */
 export function BookstorePanel({ onClose }: { onClose: () => void }) {
   const outfit = useApp((s) => s.outfit);
   const worn = MERCH.find((m) => m.id === outfit);
