@@ -6,7 +6,8 @@ import type { MerchId, SweaterColor } from "../state/store";
  *      lists one item so far. Set a per-product page URL on each item as it goes live.
  *   2. priceUsd on each item: the prices are guesses, set to what you charge in the Quick Store.
  *   3. photo on each item: public/merch/*.jpg are the real Printful mockups (front shots, 800 px, under 80 KB).
- *      TODO: cap.jpg is a DRAFT (garbled small text in the embroidery); regenerate it from head-only art.
+ *      TODO: cap.jpg is the final head-only art, but Printful's embroidery thread palette renders the teal as royal blue;
+ *      accepted unless Tarik picks a thread colour (the cap may also be regenerated slightly larger).
  *   4. Then un-skip the test "merch has per-product urls and confirmed prices" in tests/ui/bookstore.test.tsx.
  * The app sells nothing: Buy is an outbound link to the store, and the shop holds no order or money code.
  */
