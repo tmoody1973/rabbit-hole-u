@@ -1,7 +1,7 @@
 import { Button } from "@heroui/react";
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import type { RequestState } from "../shared/api";
-import { getState } from "../state/store";
+import { focusGuard, getState } from "../state/store";
 import { useSheet } from "./useSheet";
 
 const TONE = { ink: "bg-ink", teal: "bg-teal", brick: "bg-brick", violet: "bg-violet", slate: "bg-slate" } as const;
@@ -49,7 +49,11 @@ export function PanelShell({
     const building = getState().selected;
     heading.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) close.current();
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        // Claim the key: in a walking view the same press must close the panel only, not also leave the view.
+        e.preventDefault();
+        close.current();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => {
@@ -58,7 +62,9 @@ export function PanelShell({
         restore.current?.() ??
         (prev?.isConnected ? prev : null) ??
         (building ? document.querySelector<HTMLElement>(`[data-building="${building}"]`) : null);
+      focusGuard.restoring = true;
       target?.focus();
+      focusGuard.restoring = false;
     };
   }, []);
 

@@ -42,6 +42,8 @@ test("the guided tour runs by itself in about 90 seconds and Stop ends it", asyn
   await toggle.click();
   await expect(toggle).toHaveText("Stop the tour");
   await expect(card(page)).toContainText("Touring the campus");
+  // The tour must show something: each stop opens its panel (select() alone would also mark it visited).
+  await expect(page.getByRole("dialog")).toBeVisible({ timeout: 10_000 });
   await expect(toggle).toHaveText("Play the 90-second tour", { timeout: 110_000 });
   const secs = (Date.now() - t0) / 1000;
   expect(secs).toBeGreaterThanOrEqual(80);

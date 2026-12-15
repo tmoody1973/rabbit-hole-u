@@ -59,7 +59,7 @@ export function App() {
         </ErrorBoundary>
       </div>
       {campus.status === "error" && (
-        <div role="alert" className="fixed bottom-20 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full bg-ink px-5 py-2 text-sm text-paper shadow-lg">
+        <div role="alert" className="fixed top-36 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full bg-ink px-5 py-2 text-sm text-paper shadow-lg">
           <span>Couldn&apos;t load the campus.</span>
           <Button size="sm" variant="secondary" onPress={() => setAttempt((n) => n + 1)}>
             Retry
@@ -80,10 +80,11 @@ export function App() {
         </div>
       )}
       {/* Phone: the strip and the tour sit in a sheet at the bottom; an open panel covers it. */}
-      {view !== "first" && !selected && (
+      {view === "orbit" && !selected && (
         <div className="pointer-events-auto fixed inset-x-0 bottom-0 z-10 grid gap-3 rounded-t-3xl border-2 border-b-0 border-ink bg-paper px-4 pt-3 pb-4 shadow-xl md:hidden">
           <StatusStrip counts={stats} className="-mx-1 overflow-x-auto px-1 pb-1" />
           <TimeScrubber inline />
+          <PairChip pairs={data?.pairs} inline />
           <TourCard compact />
         </div>
       )}

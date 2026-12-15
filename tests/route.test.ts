@@ -37,3 +37,19 @@ describe("routeTo", () => {
     expect(follow(approachPoint("trophy_case", doors.trophy_case), route).left).toBe(0);
   });
 });
+
+describe("routeTo cost", () => {
+  it("the blocked grid is built once per box list: later requests are much cheaper than the first", () => {
+    const cold = obstacles(steps); // a fresh list, so nothing is cached for it
+    const go = () => {
+      const t = performance.now();
+      routeTo(SPAWN, approachPoint("library", doors.library), cold, WALK_BOUNDS);
+      return performance.now() - t;
+    };
+    const first = go();
+    const later = Math.min(go(), go(), go());
+    console.log(`routeTo first ${first.toFixed(1)} ms, cached ${later.toFixed(1)} ms`);
+    expect(later).toBeLessThan(first * 0.5);
+    expect(routeTo(SPAWN, approachPoint("library", doors.library), cold, WALK_BOUNDS).length).toBeGreaterThan(0);
+  });
+});

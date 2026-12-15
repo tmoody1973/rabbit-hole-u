@@ -9,10 +9,12 @@ const CLEARANCE = 0.55;
 /** Where Tabs stands to "go in": just outside the door, inside the door's reach. */
 export const approachPoint = (id: BuildingId, door: V2): V2 => toWorld(door, BUILDINGS[id].rot, [0, 1]);
 
+const grids = new WeakMap<Box[], { bounds: Box; grid: Uint8Array }>();
+
 /**
  * A walkable route from `from` to `to`: A* over a grid of the campus, then pulled straight wherever the way is clear.
  * Returns the waypoints after `from`, ending at `to`; empty when `to` cannot be reached.
- * ponytail: one grid search per request (about 20k cells), no cache; fine for a button press.
+ * The blocked grid is cached per box list; each request then costs one A* search.
  */
 export function routeTo(from: V2, to: V2, boxes: Box[], bounds: Box): V2[] {
   const [bw, bh] = bounds.size;
@@ -27,8 +29,14 @@ export function routeTo(from: V2, to: V2, boxes: Box[], bounds: Box): V2[] {
     const q = resolveMove(p, p, boxes, bounds, CLEARANCE);
     return q[0] !== p[0] || q[1] !== p[1];
   };
-  const blocked = new Uint8Array(nx * nz);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) blocked[j * nx + i] = blockedAt(centre(i, j)) ? 1 : 0;
+  // The grid depends only on the boxes (rebuilt when a size step changes), so build it once per box list and copy it.
+  let cached = grids.get(boxes);
+  if (!cached || cached.bounds !== bounds) {
+    const grid = new Uint8Array(nx * nz);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) grid[j * nx + i] = blockedAt(centre(i, j)) ? 1 : 0;
+    grids.set(boxes, (cached = { bounds, grid }));
+  }
+  const blocked = cached.grid.slice();
 
   const [si, sj] = cellOf(from), [gi, gj] = cellOf(to);
   blocked[sj * nx + si] = 0; // standing on an edge is fine: the way out is what matters

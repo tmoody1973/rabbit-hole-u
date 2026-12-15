@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { statusCounts } from "../src/state/tour";
 import { BUILDINGS, growthStep } from "../src/scene/layout";
 import { TRAIL_ROWS, courseBars, courseGlow, lensScene, nextPa, timeState, trailPlan } from "../src/state/lens";
 import type { BuildingId } from "../src/shared/types";
@@ -39,6 +40,10 @@ describe("course lens", () => {
 describe("time lens", () => {
   it("December equals the no-lens campus", () => {
     const t = timeState(buildings, 12);
+    // Fixed expectation, ranks of 40/22/14/9/6/3: two biggest tall, two middle, two smallest short; the shop never grows.
+    expect(Object.fromEntries(IDS.map((id) => [id, t[id].step]))).toEqual({
+      library: 2, station: 2, workshop: 1, lecture_hall: 1, registrar: 0, trophy_case: 0, bookstore: 1,
+    });
     const plain = Object.fromEntries(IDS.map((id) => [id, buildings[id].count])) as Record<BuildingId, number>;
     for (const id of IDS) {
       expect(t[id].step).toBe(growthStep(plain, id));
@@ -53,6 +58,15 @@ describe("time lens", () => {
     expect(t.library.ghost).toBeUndefined();
     expect(t.library.barShare).toBeCloseTo(buildings.library.byMonth[3] / 40);
     expect(timeState(buildings, 10).trophy_case.ghost).toBeUndefined();
+  });
+  it("the 1-based month here and the 0-based store month agree with the strip counts", () => {
+    for (const m of [0, 3, 11]) {
+      const strip = statusCounts({ buildings, coursesByBuilding: byB }, { kind: "time", month: m });
+      for (const id of IDS) {
+        expect(strip[id]).toBe(buildings[id].byMonth[m]);
+        expect(timeState(buildings, m + 1)[id].barShare).toBeCloseTo(buildings[id].count ? buildings[id].byMonth[m] / buildings[id].count : 0);
+      }
+    }
   });
   it("never ghosts a building with no data at all (nothing to open)", () => {
     expect(timeState(buildings, 1).bookstore.ghost).toBeUndefined();
@@ -71,8 +85,22 @@ describe("nextPa", () => {
     expect(nextPa(lines, [], 5)).toBe(lines[0]);
     expect(nextPa([], [], 5)).toBeNull();
   });
-  it("rotates through the lines", () => {
+  it("rotates through the lines, by the list's own turn count", () => {
     expect(nextPa(lines, [0], 30_000)).toBe(lines[1]);
+    expect(nextPa(lines, [0, 25_000, 50_000], 80_000, 0)).toBe(lines[0]);
+    expect(nextPa(lines, [0], 30_000, 3)).toBe(lines[1]);
+  });
+  describe("on a fake clock", () => {
+    afterEach(() => vi.useRealTimers());
+    it("19 s after the last toast gives nothing, 21 s gives a line", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(1_000_000);
+      const shown = [Date.now()];
+      vi.advanceTimersByTime(19_000);
+      expect(nextPa(lines, shown, Date.now())).toBeNull();
+      vi.advanceTimersByTime(2_000);
+      expect(nextPa(lines, shown, Date.now())).toBe(lines[1]);
+    });
   });
 });
 
@@ -115,6 +143,11 @@ describe("lensScene", () => {
     expect(s.steps).toBeUndefined();
     expect(s.glow).toEqual({});
     expect(s.opacity).toEqual({});
+  });
+  it("an empty course dims nothing and glows nothing", () => {
+    const s = lensScene(buildings, byB, { kind: "course", courseId: "ART 118" }, null);
+    expect(s.opacity).toEqual({});
+    expect(s.glow).toEqual({});
   });
   it("course lens: the top building is full gold and buildings with none dim to 35%", () => {
     const s = lensScene(buildings, byB, { kind: "course", courseId: "CS 301" }, null);

@@ -70,7 +70,7 @@ export function placeCard(target: Rect, w: number, h: number, vw: number, vh: nu
 
 // ---- Default framing (item 7) -------------------------------------------------------------------------------
 /** X1 zoom limits, shared with CameraRig. */
-export const DISTANCE: [number, number] = [18, 90];
+export const DISTANCE: [number, number] = [20, 90];
 const HOME_POLAR = (50 * Math.PI) / 180;
 const FOV_LANDSCAPE = 36;
 const FOV_PORTRAIT: [number, number] = [60, 92];

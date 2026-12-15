@@ -9,6 +9,8 @@ import { useSheet } from "./useSheet";
 
 /** U6: advance one month about every 1.5 seconds. */
 export const PLAY_MS = 1500;
+/** A screen reader hears at most one lens announcement per this long. */
+export const SAY_GAP_MS = 5000;
 const KINDS = [
   { kind: "off", label: "Off" },
   { kind: "course", label: "Course" },
@@ -44,11 +46,22 @@ export function LensControl({ data }: { data: CampusPayload | undefined }) {
   const phone = useSheet();
   const [said, setSaid] = useState("");
   const first = useRef(true);
+  const lastSaid = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     // Not on load: the lens starts off and nobody changed it.
     if (first.current) return void (first.current = false);
-    if (data) setSaid(announce(lens, data));
+    if (!data) return;
+    // Play the year changes the month every 1.5 s; a polite region would queue speech behind itself. At most one
+    // announcement per SAY_GAP_MS: the latest change goes out when the gap has passed.
+    clearTimeout(timer.current);
+    const wait = Math.max(0, lastSaid.current + SAY_GAP_MS - Date.now());
+    timer.current = setTimeout(() => {
+      lastSaid.current = Date.now();
+      setSaid(announce(lens, data));
+    }, wait);
   }, [lens.kind, lens.kind === "course" ? lens.courseId : lens.kind === "time" ? lens.month : 0, data]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => clearTimeout(timer.current), []);
   if (!data) return null;
   return (
     <>
@@ -59,8 +72,9 @@ export function LensControl({ data }: { data: CampusPayload | undefined }) {
             key={k.kind}
             type="button"
             aria-pressed={lens.kind === k.kind}
+            disabled={k.kind === "course" && (data.courses?.length ?? 0) === 0}
             onClick={() => choose(k.kind, data.courses)}
-            className={`${btn} ${lens.kind === k.kind ? "bg-ink text-paper" : "hover:bg-ink/5"} max-md:px-3`}
+            className={`${btn} ${lens.kind === k.kind ? "bg-ink text-paper" : "hover:bg-ink/5"} max-md:px-3 disabled:opacity-40`}
           >
             {k.label}
           </button>

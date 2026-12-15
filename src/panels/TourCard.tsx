@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { BUILDINGS } from "../scene/layout";
+import { BUILDINGS, GATE } from "../scene/layout";
 import { walk, walkTo } from "../scene/WalkControls";
 import { select, setTouring, setView, useApp } from "../state/store";
 import { TOUR_ORDER, nextStop, tourProgress } from "../state/tour";
@@ -25,7 +25,10 @@ export function TourCard({ compact = false }: { compact?: boolean }) {
   const touring = useApp((s) => s.touring);
   const selected = useApp((s) => s.selected);
   const { n, complete, set } = tourProgress(visited);
-  const next = nextStop(walk.pos, set);
+  // Nearest unvisited to where the visitor last was (the open or last-visited building's door, else the gate), a value
+  // the store changes, rather than the mutable `walk.pos` that never triggers a render.
+  const here = selected ?? visited[visited.length - 1];
+  const next = nextStop(here ? BUILDINGS[here].door : GATE.pos, set);
 
   useEffect(() => {
     if (complete) celebrate();

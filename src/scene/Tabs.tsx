@@ -104,7 +104,11 @@ export function Tabs() {
   useEffect(() => {
     sceneStatus.tabs = true;
     tabsStatus.stride = rig.stride;
-    return () => void (sceneStatus.tabs = false);
+    return () => {
+      sceneStatus.tabs = false;
+      rig.mixer.stopAllAction();
+      rig.mixer.uncacheRoot(rig.root.children[0]);
+    };
   }, [rig]);
 
   const state = useRef({ clip: "idle" as "idle" | "walk" | "wave", wave: walk.wave });

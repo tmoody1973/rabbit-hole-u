@@ -32,7 +32,6 @@ export interface AppState {
   /** The campus on screen; the voice agent asks about it. "owner" until visitor campuses are wired in. */
   campusId: string;
   outfit: Outfit;
-  tourStep: number;
   /** The 90 second guided tour is running (C4). */
   touring: boolean;
   /** Camera request; `nonce` makes repeat flights to the same building distinct. */
@@ -40,7 +39,7 @@ export interface AppState {
   toast: string | null;
 }
 
-const K = { visited: "rhu.visited", outfit: "rhu.outfit", tour: "rhu.tour" } as const;
+const K = { visited: "rhu.visited", outfit: "rhu.outfit" } as const;
 
 const initial = (): AppState => ({
   selected: null,
@@ -57,7 +56,6 @@ const initial = (): AppState => ({
   page: null,
   campusId: "owner",
   outfit: safeStorage.getJson<Outfit>(K.outfit, null),
-  tourStep: safeStorage.getJson<number>(K.tour, 0),
   touring: false,
   flight: null,
   toast: null,
@@ -82,6 +80,9 @@ export function useApp<T>(selector: (s: AppState) => T): T {
 }
 
 /** Opening a building counts as visiting it (U2, U4). */
+/** True while a panel hands focus back to its opener: that focus is bookkeeping, so it must not light the ring or hover card. */
+export const focusGuard = { restoring: false };
+
 export const select = (b: BuildingId | null) => {
   if (b) markVisited(b);
   set({ selected: b });
@@ -113,10 +114,6 @@ export const clearPage = () => set({ page: null });
 export const setOutfit = (outfit: Outfit) => {
   safeStorage.setJson(K.outfit, outfit);
   set({ outfit });
-};
-export const setTourStep = (tourStep: number) => {
-  safeStorage.setJson(K.tour, tourStep);
-  set({ tourStep });
 };
 export const setTouring = (touring: boolean) => set({ touring });
 export const flyTo = (building: BuildingId) =>

@@ -6,6 +6,7 @@ import { statusCounts, STRIP } from "../state/tour";
 import { useApp } from "../state/store";
 
 const SHOW_MS = 8000;
+const ANNOUNCE_DELAY_MS = 2500;
 
 /**
  * U8: one WRHU PA line when a visitor enters a building or changes lens. Lines come from the campus payload (written at
@@ -16,14 +17,23 @@ export function PaToast({ data }: { data: CampusPayload | undefined }) {
   const selected = useApp((s) => s.selected);
   const lens = useApp((s) => s.lens);
   const shown = useRef<number[]>([]);
+  const turns = useRef(new Map<BuildingId, number>());
   const [msg, setMsg] = useState<string | null>(null);
   const lines = data?.paLines;
+  const wait = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Held back a moment so it does not talk over the lens announcement or the tour card's count.
   const say = (b: BuildingId | null) => {
+    clearTimeout(wait.current);
+    wait.current = setTimeout(() => speak(b), ANNOUNCE_DELAY_MS);
+  };
+  useEffect(() => () => clearTimeout(wait.current), []);
+  const speak = (b: BuildingId | null) => {
     const own = lines?.filter((l) => l.building === b).map((l) => l.text) ?? [];
     const now = Date.now();
-    const line = nextPa(own, shown.current, now);
+    const line = nextPa(own, shown.current, now, b ? (turns.current.get(b) ?? 0) : 0);
     if (line) {
       shown.current = [...shown.current, now];
+      if (b) turns.current.set(b, (turns.current.get(b) ?? 0) + 1);
       setMsg(line);
     }
   };

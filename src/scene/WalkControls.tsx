@@ -78,7 +78,7 @@ export function WalkControls({ steps }: { steps: Record<BuildingId, Step> }) {
   // Escape returns to orbit from either walking view. (Pointer lock swallows the key; FirstPerson covers that.)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && getState().view !== "orbit") setView("orbit");
+      if (e.key === "Escape" && !e.defaultPrevented && getState().view !== "orbit") setView("orbit"); // an open panel claims the key first
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -159,12 +159,14 @@ export function WalkControls({ steps }: { steps: Record<BuildingId, Step> }) {
     if (view === "walk") followCamera(camera, step);
     else {
       camera.position.set(next[0], EYE, next[1]);
-      camera.quaternion.setFromEuler(new THREE.Euler(walk.pitch, walk.heading + Math.PI, 0, "YXZ"));
+      look_euler.set(walk.pitch, walk.heading + Math.PI, 0, "YXZ");
+      camera.quaternion.setFromEuler(look_euler);
     }
   });
   return null;
 }
 
+const look_euler = new THREE.Euler();
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 const want = new THREE.Vector3(), look = new THREE.Vector3();
 /** Behind and above Tabs, easing so a turn swings the view round instead of snapping it. */

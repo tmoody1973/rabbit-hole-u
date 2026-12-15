@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Renderer } from "@openuidev/react-lang";
 import type { Receipt as ReceiptT } from "../shared/types";
 import { library } from "./library";
@@ -16,10 +17,22 @@ export function Page({
   fromStacks?: boolean;
   isStreaming?: boolean;
 }) {
+  const [attempt, setAttempt] = useState(0);
   return (
     <div className="grid gap-4">
       {openui.trim() ? (
-        <ErrorBoundary fallback={<p role="alert" className="text-slate">This page could not be drawn.</p>}>
+        // Keyed by the page text, so a new page never inherits the last one's error; Retry redraws the same one.
+        <ErrorBoundary
+          key={`${attempt}:${openui}`}
+          fallback={
+            <p role="alert" className="text-slate">
+              This page could not be drawn.{" "}
+              <button type="button" onClick={() => setAttempt((n) => n + 1)} className="font-semibold underline">
+                Retry
+              </button>
+            </p>
+          }
+        >
           <Renderer library={library} response={openui} isStreaming={isStreaming} />
         </ErrorBoundary>
       ) : (

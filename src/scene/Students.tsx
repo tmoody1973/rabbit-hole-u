@@ -47,6 +47,9 @@ export function along(pts: V2[], d: number, side = 0): { pos: V2; heading: numbe
   return { pos: pts[0], heading: 0 };
 }
 
+/** Stride speed depends only on the clip and the scale, so measure it once per URL and height, not once per student. */
+const strides = new Map<string, number | null>();
+
 /** Clone a rigged GLB, scale it to height h with its feet on the ground, and start its first clip at `phase`. */
 function useRigged(url: string, h: number, phase: number) {
   const { scene, animations } = useGLTF(url, false, true);
@@ -59,12 +62,14 @@ function useRigged(url: string, h: number, phase: number) {
     const root = new THREE.Group();
     root.add(model);
     const clip = animations[0];
-    const stride = clip ? strideSpeed(model, clip) : null;
+    const key = `${url}|${h}`;
+    if (clip && !strides.has(key)) strides.set(key, strideSpeed(model, clip));
+    const stride = clip ? (strides.get(key) ?? null) : null;
     const mixer = new THREE.AnimationMixer(model);
-    const action = mixer.clipAction(clip);
-    action.time = phase * clip.duration;
+    const action = clip ? mixer.clipAction(clip) : null;
+    if (action && clip) action.time = phase * clip.duration;
     // The clip's own stride speed against the pace the student really walks (same rule as Tabs).
-    action.timeScale = stride ? SPEED / stride : 1;
+    if (action) action.timeScale = stride ? SPEED / stride : 1;
     return { root, mixer, action, stride };
   }, [scene, animations, h, phase]);
 }
@@ -73,8 +78,8 @@ function Walker({ loop, at, side }: { loop: number; at: number; side: number }) 
   const { root, mixer, action } = useRigged(STUDENT, STUDENT_H, at);
   // Play in the effect, so React StrictMode's mount, cleanup, mount does not leave the clip stopped.
   useEffect(() => {
-    action.play();
-    sceneStatus.studentTimeScale = action.timeScale;
+    action?.play();
+    if (action) sceneStatus.studentTimeScale = action.timeScale;
     return () => void mixer.stopAllAction();
   }, [mixer, action]);
   const dist = useRef(at * loopLength(LOOPS[loop]));

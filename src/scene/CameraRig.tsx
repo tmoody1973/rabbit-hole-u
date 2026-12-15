@@ -163,6 +163,13 @@ export function CameraRig() {
       if ((camera as THREE.PerspectiveCamera).view?.enabled) (camera as THREE.PerspectiveCamera).clearViewOffset();
       return;
     }
+    // Close in, pull the near plane in too, so the tower beside the camera is not sliced; far out the ground decals need 6.
+    const cam = camera as THREE.PerspectiveCamera;
+    const near = camera.position.distanceTo(c.target) < 30 ? 3 : 6;
+    if (cam.near !== near) {
+      cam.near = near;
+      cam.updateProjectionMatrix();
+    }
     // Pan clamp (X1): keep the target inside the campus, moving the camera with it.
     const t = c.target;
     const cx = THREE.MathUtils.clamp(t.x, BOUNDS.x[0], BOUNDS.x[1]);
@@ -175,7 +182,6 @@ export function CameraRig() {
     }
     // Slide the picture so the building sits in the uncovered part of the view.
     const [ox, oy] = offset.current;
-    const cam = camera as THREE.PerspectiveCamera;
     if (ox !== 0 || oy !== 0) cam.setViewOffset(size.width, size.height, -ox, -oy, size.width, size.height);
     else if (cam.view?.enabled) cam.clearViewOffset();
     cameraStatus.target = [t.x, t.y, t.z];

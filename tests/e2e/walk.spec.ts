@@ -33,6 +33,7 @@ test("Walk with Tabs: hold W from the gate to the Library door and the Library o
   await expect.poll(async () => (await seen(page)).selected, { timeout: 100_000 }).toBe("library");
   await page.keyboard.up("w");
   await expect(page.getByRole("button", { name: "Library" })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("dialog")).toBeVisible(); // a panel really opened, not just the selection
   const s = await seen(page);
   // X3: the walk clip runs at pace over its own stride speed, so the feet do not slide.
   expect(s.tabs.stride).toBeGreaterThan(0);
@@ -76,6 +77,7 @@ for (const view of ["Walk with Tabs", "First person"]) {
     await page.keyboard.down("w");
     await expect.poll(async () => (await seen(page)).selected, { timeout: 60_000 }).toBe("bookstore");
     await page.keyboard.up("w");
+    await expect(page.getByRole("dialog")).toBeVisible();
   });
 }
 

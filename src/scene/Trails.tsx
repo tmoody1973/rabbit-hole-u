@@ -106,10 +106,16 @@ function MarkerProjector({ steps, plan }: { steps: Record<BuildingId, Step>; pla
   const { camera, size } = useThree();
   const stepKey = IDS.map((id) => steps[id]).join("");
   const seen = useRef("");
+  const seenPlan = useRef<TrailPlan | null>(null);
   useFrame(() => {
+    // A new (or cleared) plan means new marker elements, still hidden: place them even if the camera has not moved.
+    if (seenPlan.current !== plan || els.size === 0) {
+      seenPlan.current = plan;
+      seen.current = "";
+    }
     if (els.size === 0) return;
     const m = camera.matrixWorld.elements;
-    const key = `${stepKey}|${size.width}x${size.height}|${(camera as THREE.PerspectiveCamera).fov}|${els.size}|${plan?.markers.length}`;
+    const key = `${stepKey}|${size.width}x${size.height}|${(camera as THREE.PerspectiveCamera).fov}|${els.size}`;
     let same = key === seen.current;
     for (let i = 0; i < 16; i++) {
       if (last[i] !== m[i]) same = false;
@@ -159,6 +165,11 @@ function TrailWalker({ plan }: { plan: TrailPlan | null }) {
     run.i = 0;
     begin(run.legs[0]);
     return () => {
+      // Hidden, closed or replaced mid-walk: stop Tabs where it is. Clear the autopilot first, so arriving
+      // somewhere never opens a building, and only then let normal door behaviour back in.
+      walk.goal = null;
+      walk.request = null;
+      walk.route = [];
       walk.quiet = false;
     };
   }, [walking, plan]);
@@ -198,7 +209,7 @@ export function Trails({ plan, steps }: { plan: TrailPlan | null; steps: Record<
 // ---- bought -> on air (S9): the pairs, reachable from the map until the Station panel offers them ----
 
 /** Bottom-left chip: show a bought-then-aired pair as a Bookstore to Station trail, step to the next, or hide it. */
-export function PairChip({ pairs }: { pairs: CampusPayload["pairs"] | undefined }) {
+export function PairChip({ pairs, inline = false }: { pairs: CampusPayload["pairs"] | undefined; inline?: boolean }) {
   const trail = useApp((s) => s.trail);
   const selected = useApp((s) => s.selected);
   if (!pairs?.length || selected) return null;
@@ -206,7 +217,7 @@ export function PairChip({ pairs }: { pairs: CampusPayload["pairs"] | undefined 
   const cls = "min-h-11 rounded-full border-2 border-ink bg-paper px-4 text-sm font-semibold hover:bg-ink/5";
   if (trail && i < 0) return null; // a project trail is showing; its panel owns Hide
   return (
-    <div className="pointer-events-auto fixed bottom-24 left-6 z-10 hidden max-w-sm items-center gap-2 md:flex">
+    <div className={`pointer-events-auto flex flex-wrap items-center gap-2 ${inline ? "md:hidden" : "fixed bottom-24 left-6 z-10 hidden max-w-sm md:flex"}`}>
       {i < 0 ? (
         <button type="button" className={cls} onClick={() => setTrail(pairs[0].purchase.id)}>
           Bought → on air ({pairs.length})

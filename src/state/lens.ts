@@ -70,12 +70,12 @@ export function biggestArrival(buildings: Buildings, month: number): { id: Build
 
 // ---- WRHU PA (U8) ----
 
-/** One line for the toast, or null while the 20 second gap since the last one has not passed. Rotates through `lines`. */
-export function nextPa(lines: readonly string[], shownAt: readonly number[], now: number): string | null {
+/** One line for the toast, or null while the 20 second gap since the last one has not passed. `turn` is how many of these `lines` were shown before (a per-building count), so each list rotates on its own. */
+export function nextPa(lines: readonly string[], shownAt: readonly number[], now: number, turn = shownAt.length): string | null {
   if (lines.length === 0) return null;
   const last = shownAt.length ? Math.max(...shownAt) : -Infinity;
   if (now - last < PA_GAP_MS) return null;
-  return lines[shownAt.length % lines.length];
+  return lines[turn % lines.length];
 }
 
 // ---- Trails (U5, S9) ----
@@ -122,7 +122,8 @@ export function lensScene(buildings: Buildings, byBuilding: CoursesByBuilding | 
   if (lens.kind === "course") {
     const share = courseGlow(byBuilding, lens.courseId);
     const top = Math.max(...Object.values(share));
-    for (const id of IDS) {
+    // An empty course says nothing about any building, so nothing glows and nothing dims.
+    for (const id of IDS) if (top > 0) {
       if (share[id] > 0) out.glow[id] = share[id] / top;
       else out.opacity[id] = DIM;
     }

@@ -4,20 +4,23 @@ import { BLOCKS, BUILDINGS, GATE, RESERVOIR, STEP_SCALE, TOWER, blockBox, footpr
 /** How close to a door counts as "at the door" (X4). */
 export const DOOR_REACH = 1.5;
 
-type Local = { c: number; s: number };
-const frame = (rot: number): Local => ({ c: Math.cos(rot), s: Math.sin(rot) });
-/** World offset from a box centre to that box's local (x, z); the inverse of layout's `toWorld`. */
-const toLocal = ({ c, s }: Local, dx: number, dz: number): V2 => [dx * c - dz * s, dx * s + dz * c];
-const toWorldOffset = ({ c, s }: Local, lx: number, lz: number): V2 => [lx * c + lz * s, -lx * s + lz * c];
+const frames = new WeakMap<Box, { c: number; s: number }>();
+/** cos and sin of a box's rotation, cached per box (boxes are rebuilt only when a size step changes). */
+const frameOf = (b: Box) => {
+  let f = frames.get(b);
+  if (!f) frames.set(b, (f = { c: Math.cos(b.rot), s: Math.sin(b.rot) }));
+  return f;
+};
 
-/** Push a circle at `p` out of one box; returns `p` itself when it is clear. */
-function pushOut(p: V2, { center, size, rot }: Box, r: number): V2 {
-  const f = frame(rot);
-  const [lx, lz] = toLocal(f, p[0] - center[0], p[1] - center[1]);
+/** Push a circle at `p` out of one box, in place. */
+function pushOut(p: V2, box: Box, r: number): void {
+  const { center, size } = box, { c, s } = frameOf(box);
+  const ox = p[0] - center[0], oz = p[1] - center[1];
+  const lx = ox * c - oz * s, lz = ox * s + oz * c; // world offset to the box's local (x, z)
   const hx = size[0] / 2, hz = size[1] / 2;
   const cx = Math.max(-hx, Math.min(hx, lx)), cz = Math.max(-hz, Math.min(hz, lz));
   const dx = lx - cx, dz = lz - cz, d = Math.hypot(dx, dz);
-  if (d >= r) return p;
+  if (d >= r) return;
   let nx: number, nz: number;
   if (d > 1e-9) {
     nx = cx + (dx / d) * r;
@@ -30,34 +33,37 @@ function pushOut(p: V2, { center, size, rot }: Box, r: number): V2 {
     nx = lx;
     nz = Math.sign(lz || 1) * (hz + r);
   }
-  const [wx, wz] = toWorldOffset(f, nx, nz);
-  return [center[0] + wx, center[1] + wz];
+  p[0] = center[0] + nx * c + nz * s;
+  p[1] = center[1] - nx * s + nz * c;
 }
 
-/** Keep a circle's centre inside `bounds`, inset by r. */
-function clampTo(p: V2, { center, size, rot }: Box, r: number): V2 {
-  const f = frame(rot);
-  const [lx, lz] = toLocal(f, p[0] - center[0], p[1] - center[1]);
+/** Keep a circle's centre inside `bounds`, inset by r, in place. */
+function clampTo(p: V2, bounds: Box, r: number): void {
+  const { center, size } = bounds, { c, s } = frameOf(bounds);
+  const ox = p[0] - center[0], oz = p[1] - center[1];
+  const lx = ox * c - oz * s, lz = ox * s + oz * c;
   const mx = Math.max(0, size[0] / 2 - r), mz = Math.max(0, size[1] / 2 - r);
-  const [wx, wz] = toWorldOffset(f, Math.max(-mx, Math.min(mx, lx)), Math.max(-mz, Math.min(mz, lz)));
-  return [center[0] + wx, center[1] + wz];
+  const cx = Math.max(-mx, Math.min(mx, lx)), cz = Math.max(-mz, Math.min(mz, lz));
+  p[0] = center[0] + cx * c + cz * s;
+  p[1] = center[1] - cx * s + cz * c;
 }
 
 /**
  * Move a circle of radius `radius` from `from` to `to` on the ground plane. It slides along walls, never ends
  * inside a box and never leaves `bounds`. Long moves are cut into steps shorter than the radius, so a
- * frame hitch cannot carry the mover through a thin wall.
+ * frame hitch cannot carry the mover through a thin wall. Allocates only the returned point.
  */
 export function resolveMove(from: V2, to: V2, boxes: Box[], bounds: Box, radius = 0.4): V2 {
   const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / (radius * 0.5)));
-  let p = from;
+  const p: V2 = [from[0], from[1]];
   const dx = (to[0] - from[0]) / steps, dz = (to[1] - from[1]) / steps;
   for (let i = 0; i < steps; i++) {
-    p = [p[0] + dx, p[1] + dz];
+    p[0] += dx;
+    p[1] += dz;
     // A few passes, because leaving one box can push into a neighbour.
     for (let pass = 0; pass < 3; pass++) {
-      for (const b of boxes) p = pushOut(p, b, radius);
-      p = clampTo(p, bounds, radius);
+      for (let k = 0; k < boxes.length; k++) pushOut(p, boxes[k], radius);
+      clampTo(p, bounds, radius);
     }
   }
   return p;

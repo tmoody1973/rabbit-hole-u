@@ -23,7 +23,7 @@ export function StatusStrip({ counts, className = "" }: { counts: Counts; classN
             <button
               type="button"
               data-stat={id}
-              aria-label={`${n ?? "No"} ${noun}`}
+              aria-label={n === undefined ? `${noun}, not loaded` : `${n} ${noun}`}
               aria-haspopup="dialog"
               aria-pressed={selected === id}
               onClick={() => {

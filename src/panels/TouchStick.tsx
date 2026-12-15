@@ -41,7 +41,7 @@ export function TouchStick() {
       onPointerCancel={end}
     >
       <div
-        className="absolute top-1/2 left-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full bg-teal"
+        className="absolute top-1/2 left-1/2 h-14 w-14 rounded-full bg-teal"
         style={{ transform: `translate(calc(-50% + ${knob[0]}px), calc(-50% + ${knob[1]}px))` }}
       />
     </div>

@@ -1,5 +1,5 @@
 import { PANEL_ID } from "../panels/PanelShell";
-import { select, setFocused, setHovered, useApp } from "../state/store";
+import { focusGuard, select, setFocused, setHovered, useApp } from "../state/store";
 import { BUILDINGS } from "./layout";
 import { TOUR_ORDER } from "./framing";
 
@@ -26,6 +26,7 @@ export function KeyboardTargets() {
           aria-controls={selected === id ? PANEL_ID : undefined}
           aria-describedby={focused === id && hovered === id ? HOVER_CARD_ID : undefined}
           onFocus={() => {
+            if (focusGuard.restoring) return;
             setFocused(id);
             setHovered(id);
           }}
