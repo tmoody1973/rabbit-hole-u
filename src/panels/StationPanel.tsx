@@ -1,10 +1,15 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { safeUrl } from "../openui/safeUrl";
-import { audio } from "../shared/audio";
 import { getCampus, type CampusPayload } from "../shared/api";
 import type { Item } from "../shared/types";
 import { Button } from "@heroui/react";
+import { BoughtOnAir } from "../station/BoughtOnAir";
+import { Countdown } from "../station/Countdown";
+import { Crate } from "../station/Crate";
 import { EpisodePlayer, ListenLink } from "../station/EpisodePlayer";
+import { RecordWall } from "../station/RecordWall";
+import { WrappedCard } from "../station/WrappedCard";
+import { useCountdownRequest } from "../station/countdownSignal";
 import { requestCountdown } from "../station/countdownSignal";
 import { RequestBox } from "../station/RequestBox";
 import { SpotifyEmbed } from "../station/SpotifyEmbed";
@@ -43,6 +48,11 @@ export function StationPanel({ data, onClose }: { data: CampusPayload; onClose: 
   const [requests, setRequests] = useState(data.requests);
   const [pending, setPending] = useState<{ q: string; n: number } | null>(null);
   const items = data.buildings.station.items;
+  // A countdown request (the Try asking starter, or the room's own button) opens its room so the player can start.
+  const countdownRequest = useCountdownRequest();
+  useEffect(() => {
+    if (countdownRequest > 0) setOpenRoom("countdown");
+  }, [countdownRequest]);
   const byId = new Map(Object.values(data.buildings).flatMap((b) => b.items).map((i) => [i.id, i]));
   // N4: the lists come from the database, so re-read the campus after each answer.
   const refresh = () => {
@@ -61,7 +71,7 @@ export function StationPanel({ data, onClose }: { data: CampusPayload; onClose: 
     countdown: <CountdownRoom data={data} byId={byId} />,
     b: <StudioB items={items} />,
     stacks: <Stacks items={items.filter((i) => isSource(i, "spotify_episode"))} />,
-    wall: <RecordWall data={data} byId={byId} />,
+    wall: <MusicRoom data={data} items={items} />,
     log: <ProgramLog data={data} />,
   };
   return (
@@ -129,23 +139,8 @@ function RequestLists({ requests }: { requests: CampusPayload["requests"] }) {
 }
 
 function CountdownRoom({ data, byId }: { data: CampusPayload; byId: Map<string, Item> }) {
-  if (!data.countdown.length) return <OffAir why="The countdown hasn't been written for this campus." />;
-  return (
-    <div className="grid gap-3">
-      <Button className="w-fit rounded-full bg-red px-5 font-bold text-paper" onPress={requestCountdown}>
-        ▶ Play the countdown
-      </Button>
-      <ol className="m-0 grid list-none gap-1.5 p-0">
-        {data.countdown.map((c) => (
-          <li key={c.rank} className="flex items-baseline gap-3 text-sm">
-            <b className="w-6 font-heading text-lg">{c.rank}</b>
-            <span className="min-w-0 flex-1 truncate">{byId.get(c.itemId)?.title ?? "On the countdown"}</span>
-            <span className="text-slate">score {c.score}</span>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
+  if (!data.countdown?.length) return <OffAir why="The countdown hasn't been written for this campus." />;
+  return <Countdown countdown={data.countdown} byId={byId} />;
 }
 
 function StudioB({ items }: { items: Item[] }) {
@@ -241,25 +236,26 @@ function SavedEpisode({ item }: { item: Item }) {
   );
 }
 
-function RecordWall({ data, byId }: { data: CampusPayload; byId: Map<string, Item> }) {
-  const tracks = data.countdown.filter((c) => c.previewUrl);
-  if (!tracks.length) return <OffAir why="No songs with previews on file." />;
+function Sub({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="grid gap-2">
-      <ul className="m-0 grid list-none gap-1.5 p-0">
-        {tracks.map((c) => {
-          const t = byId.get(c.itemId);
-          return (
-            <li key={c.rank} className="flex items-center justify-between gap-2 text-sm">
-              <span className="min-w-0 truncate">{t?.title ?? "Top song"}</span>
-              <button type="button" aria-label={`Play 30-second preview of ${t?.title ?? "this song"}`} onClick={() => audio.play(c.previewUrl!)} className="min-h-11 rounded-full border-2 border-ink px-3 text-sm font-bold">
-                ▶ Preview
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="text-xs text-slate">30-second previews from Apple Music.</p>
+    <div className="rounded-xl border border-[#D9CBAA]">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="min-h-11 w-full px-3 text-left font-heading font-bold">
+        {title}
+      </button>
+      {open && <div className="px-3 pb-3">{children}</div>}
+    </div>
+  );
+}
+
+/** The year in music: the wall, the Wrapped card, the crate and the bought-then-aired pairs. */
+function MusicRoom({ data, items }: { data: CampusPayload; items: Item[] }) {
+  return (
+    <div className="grid gap-3">
+      <RecordWall items={items} />
+      <Sub title="Rhythm Lab 2026 Wrapped"><WrappedCard wrapped={data.wrapped} /></Sub>
+      <Sub title="The crate: every track aired"><Crate crate={data.crate ?? []} /></Sub>
+      <Sub title="Bought → on air"><BoughtOnAir pairs={data.pairs ?? []} /></Sub>
     </div>
   );
 }

@@ -76,3 +76,10 @@ Accept check, 2026-12-14: bookstore (7,581 tri), student (4,166), cap (1,603), t
 ## M4 Spotify embedded player, signed out (Task 25, 2026-12-14)
 
 Tried in headless Chrome with no Spotify login (the paprika3d harness), against the real station data: pressing "Play on Spotify" on a saved episode loaded `https://open.spotify.com/embed/episode/<id>` in a 152 px iframe, and the station episode in the mini-player went to "Paused while something else plays". What the embed drew and what a signed-out visitor hears are NOT recorded: the iframe stayed blank in headless Chrome and there is no audio output in that harness. Spotify's embed normally plays a 30-second preview to signed-out listeners; that needs a check in a real browser, signed out, before M4 counts as verified.
+
+## M26 / S8: crate preview coverage (Task 26)
+
+- Stored Apple previews (derived `music_matches.jsonl`): 929 of 1,038 crate tracks = 89.5%, just under the 90% target. Hosts are `audio-ssl.itunes.apple.com`.
+- The other 109 tracks render a "Find on Apple Music" search link, not a player (resolvePreview degrades: stored URL, then MusicKit lookup, then search link).
+- The music-token function returned a JWT-shaped token locally with the real env loaded (pass/fail only, no values printed). A live MusicKit catalog lookup in a browser was NOT run, so the share the lookup could recover is unmeasured.
+- Record wall: Apple Replay returned HTTP 400, so it uses Spotify long-term top tracks; previews come from a lookup on press or a search link.

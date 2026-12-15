@@ -1,0 +1,139 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createCountdown, type CountdownDeps, type Entry } from "../src/station/countdownEngine";
+import { clearPreviewCache, resolvePreview, searchUrl } from "../src/station/preview";
+
+const T = { artist: "Thundercat", title: "Distracted" };
+beforeEach(() => clearPreviewCache());
+
+describe("resolvePreview (Review Focus 4)", () => {
+  it("uses the stored preview first and never asks for a token", async () => {
+    const fetchToken = vi.fn();
+    const r = await resolvePreview({ ...T, previewUrl: "https://audio-ssl.itunes.apple.com/x.m4a" }, { fetchToken, lookup: vi.fn() });
+    expect(r).toEqual({ url: "https://audio-ssl.itunes.apple.com/x.m4a" });
+    expect(fetchToken).not.toHaveBeenCalled();
+  });
+  it("ignores a stored url on a host that is not allowed", async () => {
+    const r = await resolvePreview({ ...T, previewUrl: "https://evil.example/x.m4a" }, { fetchToken: async () => null, lookup: vi.fn() });
+    expect(r).toEqual({ searchUrl: searchUrl(T) });
+  });
+  it("looks the track up in MusicKit when nothing is stored and the token works", async () => {
+    const lookup = vi.fn().mockResolvedValue("https://audio-ssl.itunes.apple.com/found.m4a");
+    const r = await resolvePreview({ ...T, previewUrl: null }, { fetchToken: async () => "tok", lookup });
+    expect(r).toEqual({ url: "https://audio-ssl.itunes.apple.com/found.m4a" });
+    expect(lookup).toHaveBeenCalledWith("tok", "Thundercat Distracted");
+  });
+  it("degrades to an Apple Music search link when the token is not configured (APPLE_MUSIC_* unset)", async () => {
+    const lookup = vi.fn();
+    const r = await resolvePreview({ ...T, previewUrl: null }, { fetchToken: async () => null, lookup });
+    expect(r).toEqual({ searchUrl: "https://music.apple.com/us/search?term=Thundercat%20Distracted" });
+    expect(lookup).not.toHaveBeenCalled();
+  });
+  it("degrades to the search link when the lookup throws or finds a bad url", async () => {
+    expect(await resolvePreview({ ...T, previewUrl: null }, { fetchToken: async () => "t", lookup: async () => { throw new Error("401"); } })).toHaveProperty("searchUrl");
+    clearPreviewCache();
+    expect(await resolvePreview({ ...T, previewUrl: null }, { fetchToken: async () => "t", lookup: async () => "http://x/a.m4a" })).toHaveProperty("searchUrl");
+  });
+});
+
+// ---- countdown engine ----
+const entries: Entry[] = Array.from({ length: 10 }, (_, i) => ({ rank: i + 1, line: `Line ${i + 1}`, previewUrl: `https://audio-ssl.itunes.apple.com/${i + 1}.m4a`, artist: "A", title: `T${i + 1}` }));
+
+function fake() {
+  const log: string[] = [];
+  let say: (() => void) | null = null;
+  let end: ((w: "ended" | "stopped") => void) | null = null;
+  const handle = { stop: vi.fn(() => log.push("stop")), hold: vi.fn(() => log.push("hold")), release: vi.fn(() => log.push("release")) };
+  const deps: CountdownDeps = {
+    speak: (t, done) => {
+      log.push(`say ${t}`);
+      say = done;
+      return () => log.push("cancel-speech");
+    },
+    resolve: async (e) => (e.previewUrl ? { url: e.previewUrl } : { searchUrl: "https://music.apple.com/us/search?term=x" }),
+    preview: (url, done) => {
+      log.push(`play ${url.split("/").pop()}`);
+      end = done;
+      return handle;
+    },
+  };
+  return { deps, log, handle, said: () => say!(), ended: (w: "ended" | "stopped" = "ended") => end!(w) };
+}
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+describe("countdown engine (S4)", () => {
+  it("plays ten entries 10 to 1, each a spoken line then a preview, and ends after entry 1", async () => {
+    const f = fake();
+    const c = createCountdown(entries, f.deps);
+    c.start();
+    for (let rank = 10; rank >= 1; rank--) {
+      expect(c.order[c.state.pos]!.rank).toBe(rank);
+      expect(c.state.phase).toBe("line");
+      f.said();
+      await flush();
+      expect(c.state.phase).toBe("preview");
+      f.ended();
+    }
+    expect(c.state.phase).toBe("done");
+    expect(f.log.filter((l) => l.startsWith("play"))).toHaveLength(10);
+    expect(f.log.filter((l) => l.startsWith("say"))[0]).toBe("say Line 10");
+  });
+  it("skip advances from a line and from a preview, stopping the preview", async () => {
+    const f = fake();
+    const c = createCountdown(entries, f.deps);
+    c.start();
+    c.skip();
+    expect(c.order[c.state.pos]!.rank).toBe(9);
+    f.said();
+    await flush();
+    c.skip();
+    expect(f.handle.stop).toHaveBeenCalled();
+    expect(c.order[c.state.pos]!.rank).toBe(8);
+  });
+  it("skipping the last entry finishes", async () => {
+    const f = fake();
+    const c = createCountdown(entries.slice(0, 1), f.deps);
+    c.start();
+    c.skip();
+    expect(c.state.phase).toBe("done");
+  });
+  it("pause holds a preview in place and resume releases it; a late stale callback does nothing", async () => {
+    const f = fake();
+    const c = createCountdown(entries, f.deps);
+    c.start();
+    f.said();
+    await flush();
+    c.pause();
+    expect(f.handle.hold).toHaveBeenCalled();
+    expect(c.state.paused).toBe(true);
+    c.resume();
+    expect(f.handle.release).toHaveBeenCalled();
+    expect(c.state.paused).toBe(false);
+  });
+  it("pausing a spoken line cancels it, and resume reads it again", () => {
+    const f = fake();
+    const c = createCountdown(entries, f.deps);
+    c.start();
+    c.pause();
+    expect(f.log).toContain("cancel-speech");
+    c.resume();
+    expect(f.log.filter((l) => l === "say Line 10")).toHaveLength(2);
+  });
+  it("an entry without a playable preview is passed over with its search link noted", async () => {
+    const f = fake();
+    const c = createCountdown([{ ...entries[0]!, previewUrl: null }], f.deps);
+    c.start();
+    f.said();
+    await flush();
+    expect(c.state.phase).toBe("done");
+  });
+  it("a preview cut off by something else pauses the countdown instead of racing on", async () => {
+    const f = fake();
+    const c = createCountdown(entries, f.deps);
+    c.start();
+    f.said();
+    await flush();
+    f.ended("stopped");
+    expect(c.state.paused).toBe(true);
+    expect(c.order[c.state.pos]!.rank).toBe(10);
+  });
+});

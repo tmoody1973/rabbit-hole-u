@@ -173,11 +173,19 @@ export async function duckDuring<T>(reason: DuckReason, fn: () => Promise<T>): P
 }
 
 // ---- song previews (the audio seam) ----
-function stopPreview(): void {
+export type PreviewEnd = "ended" | "stopped";
+let previewDone: ((why: PreviewEnd) => void) | null = null;
+let previewHeld = false;
+
+function stopPreview(why: PreviewEnd = "stopped"): void {
   if (!previewing) return;
   previewing = false;
+  previewHeld = false;
   pv?.pause();
+  const done = previewDone;
+  previewDone = null;
   unduck("preview");
+  done?.(why);
 }
 function playPreview(url: string): void {
   const src = safeMediaUrl(url);
@@ -185,19 +193,47 @@ function playPreview(url: string): void {
   stopPreview();
   if (!pv) {
     pv = new Audio();
-    for (const ev of ["ended", "pause", "error"]) pv.addEventListener(ev, stopPreview);
+    pv.addEventListener("ended", () => stopPreview("ended"));
+    pv.addEventListener("error", () => stopPreview("ended"));
+    pv.addEventListener("pause", () => {
+      if (!previewHeld) stopPreview();
+    });
   }
   pv.src = src;
   previewing = true;
   duck("preview");
-  start(pv, stopPreview);
+  start(pv, () => stopPreview());
+}
+
+/**
+ * Play a preview through the seam (so a lecture is paused) and call `done` when it ends ("ended") or something
+ * else cut it off ("stopped"). `hold`/`release` pause and resume it in place without ending it.
+ */
+export function playPreviewThen(url: string, done: (why: PreviewEnd) => void) {
+  seam.play(url);
+  if (!previewing) return null; // refused (not an allowed host) or failed at once
+  previewDone = done;
+  return {
+    stop: () => {
+      previewDone = null;
+      stopPreview();
+    },
+    hold: () => {
+      previewHeld = true;
+      pv?.pause();
+    },
+    release: () => {
+      previewHeld = false;
+      if (pv) start(pv, () => stopPreview());
+    },
+  };
 }
 
 /** Make this controller the one the seam drives. Called once at load; tests may call it again. */
 export function installAudioController(): void {
   setAudioController({
     play: playPreview,
-    stop: stopPreview,
+    stop: () => stopPreview(),
     duck: (r) => duck(r),
     unduck: (r) => unduck(r),
   });
@@ -209,6 +245,8 @@ export function resetAudio(): void {
   el = null;
   pv = null;
   previewing = false;
+  previewDone = null;
+  previewHeld = false;
   resumeAt = null;
   ducks.clear();
   snap = idle;

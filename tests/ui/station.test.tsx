@@ -122,14 +122,13 @@ describe("Station rooms (B6)", () => {
     expect(f.getAttribute("title")).toMatch(/AI news one/);
   });
 
-  it("the countdown room lists ten entries and the button asks the countdown to start", () => {
+  it("the countdown room shows the player and its ten-entry order; its button starts it", () => {
     render(<StationPanel data={full} onClose={() => {}} />);
     open(/Countdown/);
     const c = room(/Countdown/);
     expect(within(c).getAllByRole("listitem")).toHaveLength(10);
-    const before = getCountdownRequest();
     fireEvent.click(within(c).getByRole("button", { name: /Play the countdown/ }));
-    expect(getCountdownRequest()).toBe(before + 1);
+    expect(within(c).getByTestId("countdown-rank").textContent).toBe("10");
   });
 });
 
