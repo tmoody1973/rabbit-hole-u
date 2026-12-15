@@ -65,7 +65,7 @@ export function LensControl({ data, slot }: { data: CampusPayload | undefined; s
   useEffect(() => () => clearTimeout(timer.current), []);
   if (!data) return null;
   const groupEl = (
-    <div role="group" aria-label="Lens" className={`pointer-events-auto flex items-center gap-1 rounded-full border-2 border-ink bg-paper px-2 py-1 ${slot !== undefined ? "w-fit" : "fixed z-10 md:top-20 md:right-6"}`}>
+    <div role="group" aria-label="Lens" className={`pointer-events-auto flex items-center gap-1 rounded-full border-2 border-ink bg-paper px-2 py-1 ${slot !== undefined ? "w-fit" : "fixed z-10 md:top-24 md:right-6"}`}>
         <span aria-hidden="true" className="px-2 text-xs font-bold tracking-wide text-slate uppercase max-md:hidden">Lens</span>
         {KINDS.map((k) => (
           <button

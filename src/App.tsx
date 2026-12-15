@@ -120,7 +120,7 @@ function CampusApp() {
       {view === "orbit" && !selected && phone && (
         <div
           data-sheet-home
-          className="pointer-events-auto fixed inset-x-0 bottom-0 z-10 grid max-h-[62dvh] gap-3 overflow-y-auto rounded-t-3xl border-2 border-b-0 border-ink bg-paper px-4 pt-3 pb-[max(1rem,var(--sab))] shadow-xl"
+          className="pointer-events-auto fixed inset-x-0 bottom-0 z-10 grid max-h-[46dvh] gap-3 overflow-y-auto rounded-t-3xl border-2 border-b-0 border-ink bg-paper px-4 pt-3 pb-[max(1rem,var(--sab))] shadow-xl"
         >
           <StatusStrip counts={stats} className="-mx-1 overflow-x-auto px-1 pb-1" />
           {visitor && name && <VisitorCard data={data} campusId={campusId} name={name} />}

@@ -27,7 +27,7 @@ const enroll = async (page: Page, name: string) => {
   // Keyboard, like the other specs: the WebGL canvas keeps the page too busy for pointer actionability checks.
   await page.getByRole("button", { name: "Enroll with your GitHub username" }).focus();
   await page.keyboard.press("Enter");
-  await page.getByLabel("GitHub username").fill(name);
+  await page.locator("#rhu-enroll-name").fill(name);
   await page.keyboard.press("Enter");
 };
 

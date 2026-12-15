@@ -40,7 +40,7 @@ export function BuildingList({ counts }: { counts?: Counts }) {
                   {b.label}
                   {seen && <span aria-label=", visited"> ✓</span>}
                 </span>
-                {counts?.[id] !== undefined && <span className="text-xs font-normal text-slate">{counts[id]}</span>}
+                {id !== "bookstore" && counts?.[id] !== undefined && <span className="text-xs font-normal text-slate">{counts[id]}</span>}
               </button>
             </li>
           );
