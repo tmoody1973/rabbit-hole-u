@@ -22,11 +22,13 @@ export interface AudioState {
   duration: number;
   rate: Rate;
   ducks: DuckReason[];
+  /** A duck paused a playing episode and it will resume when the ducks are released. */
+  held: boolean;
   error: string | null;
 }
 
 const SKIP = 15;
-const idle: AudioState = { source: null, playing: false, time: 0, duration: 0, rate: 1, ducks: [], error: null };
+const idle: AudioState = { source: null, playing: false, time: 0, duration: 0, rate: 1, ducks: [], held: false, error: null };
 
 let el: HTMLAudioElement | null = null; // the episode
 let pv: HTMLAudioElement | null = null; // a song preview
@@ -38,7 +40,7 @@ const ducks = new Set<DuckReason>();
 const listeners = new Set<() => void>();
 
 const emit = (patch: Partial<AudioState>): void => {
-  snap = { ...snap, ...patch, ducks: [...ducks] };
+  snap = { ...snap, ...patch, ducks: [...ducks], held: ducks.size > 0 && resumeAt !== null };
   listeners.forEach((l) => l());
 };
 const subscribe = (l: () => void) => {
@@ -53,7 +55,10 @@ const sync = (): void => {
 };
 
 const start = (a: HTMLAudioElement, onFail?: () => void): void => {
-  void Promise.resolve(a.play()).catch(() => onFail?.());
+  // An AbortError means a pause or a new source arrived while play() was starting; that is not a refusal.
+  void Promise.resolve(a.play()).catch((e: unknown) => {
+    if ((e as { name?: string } | null)?.name !== "AbortError") onFail?.();
+  });
 };
 
 /** Created on first use; preload stays "none" until a source is chosen (reduced data). */
@@ -90,6 +95,19 @@ function mediaSession(source: AudioSource): void {
   on("seekto", (d) => d.seekTime != null && seek(d.seekTime));
 }
 
+function clearMediaSession(): void {
+  if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+  const ms = navigator.mediaSession;
+  ms.metadata = null;
+  for (const action of ["play", "pause", "seekbackward", "seekforward", "seekto"] as MediaSessionAction[]) {
+    try {
+      ms.setActionHandler(action, null);
+    } catch {
+      /* an action this browser does not support */
+    }
+  }
+}
+
 // ---- transport ----
 /** Start (or continue) an episode. False when the URL is not an https audio file on an allowed episode host. */
 export function play(source: AudioSource): boolean {
@@ -122,7 +140,9 @@ export function pause(): void {
 export function seek(sec: number): void {
   if (!el) return;
   const max = Number.isFinite(el.duration) ? el.duration : Infinity;
-  el.currentTime = Math.min(Math.max(0, sec), max);
+  const to = Math.min(Math.max(0, sec), max);
+  el.currentTime = to;
+  if (resumeAt !== null) resumeAt = to; // a seek during a duck is where it comes back to
   sync();
 }
 export const skip = (delta: number): void => {
@@ -138,9 +158,10 @@ export function close(): void {
   resumeAt = null;
   if (el) {
     el.pause();
-    el.removeAttribute?.("src");
-    el.src = "";
+    el.removeAttribute?.("src"); // not `src = ""`: that fires an error event
+    el.load?.();
   }
+  clearMediaSession();
   emit({ source: null, playing: false, time: 0, duration: 0, error: null });
 }
 

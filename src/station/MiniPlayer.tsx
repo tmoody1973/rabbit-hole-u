@@ -17,7 +17,7 @@ export function MiniPlayer() {
   const view = useApp((s) => s.view);
   const panelOpen = useApp((s) => s.selected !== null);
   if (!a.source) return null;
-  const held = a.ducks.length > 0;
+  const held = a.held;
   // Bottom-left is the touch stick's spot in the walking views on touch screens; sit above it there. Below xl the
   // view switcher (bottom centre) is close, so the bar rides above it; from xl up they sit side by side.
   // With a building panel open (34rem on the right) the bar shrinks to the space left of it and sheds its extras.

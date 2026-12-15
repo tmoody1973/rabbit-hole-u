@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { safeEpisodeUrl, safeMediaUrl } from "../../src/openui/safeUrl";
-import { resetAudio } from "../../src/station/audio";
+import { duck, resetAudio, unduck } from "../../src/station/audio";
 import { EpisodePlayer } from "../../src/station/EpisodePlayer";
 import { MiniPlayer } from "../../src/station/MiniPlayer";
 
@@ -84,6 +84,24 @@ describe("EpisodePlayer + MiniPlayer", () => {
     expect(screen.getByRole("region", { name: "Now playing" })).toBeTruthy();
     expect(FakeAudio.all).toHaveLength(1);
     expect(FakeAudio.all[0]!.paused).toBe(false); // never restarted or paused
+  });
+
+  it("the mini-player says 'Paused while something else plays' only when a duck really paused it; the seek bar steps 1 s", () => {
+    render(
+      <>
+        <EpisodePlayer item={withAudio} />
+        <MiniPlayer />
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Play Frugal dining" }));
+    expect(screen.getByLabelText("Seek").getAttribute("step")).toBe("1");
+    const bar = screen.getByRole("region", { name: "Now playing" });
+    act(() => duck("video"));
+    expect(bar.textContent).toContain("Paused while something else plays");
+    act(() => unduck("video"));
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    act(() => duck("video")); // an embed opens over an episode the listener already paused
+    expect(bar.textContent).not.toContain("Paused while something else plays");
   });
 
   it("mini-player skips, changes speed, pauses and closes", () => {

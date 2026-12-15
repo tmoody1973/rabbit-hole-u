@@ -92,7 +92,7 @@ export function EpisodePlayer({ item }: { item: Pick<Item, "title" | "url" | "me
   );
 }
 
-/** Seek slider; arrow keys step 5 s natively. */
+/** Seek slider; arrow keys step 1 s natively (so the last second is reachable). */
 export function SeekBar({ enabled, time, duration }: { enabled: boolean; time: number; duration: number }) {
   const a = useAudio();
   return (
@@ -104,7 +104,7 @@ export function SeekBar({ enabled, time, duration }: { enabled: boolean; time: n
         aria-valuetext={`${clock(time)} of ${clock(duration)}`}
         min={0}
         max={Math.max(1, Math.floor(duration))}
-        step={5}
+        step={1}
         value={Math.min(Math.floor(time), Math.max(1, Math.floor(duration)))}
         disabled={!enabled || !duration}
         onChange={(e) => a.seek(Number(e.target.value))}
