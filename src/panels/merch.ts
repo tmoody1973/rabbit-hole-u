@@ -5,8 +5,8 @@ import type { MerchId, SweaterColor } from "../state/store";
  *   1. storeUrl on each item: every Buy link points at the Quick Store root (QUICK_STORE_URL) because the store
  *      lists one item so far. Set a per-product page URL on each item as it goes live.
  *   2. priceUsd on each item: the prices are guesses, set to what you charge in the Quick Store.
- *   3. photo on each item: public/merch/*.png are flat renders drawn from the design concepts, not Printful
- *      mockups. Drop the real mockups into public/merch/ (same file names, each under 80 KB) or change `photo`.
+ *   3. photo on each item: public/merch/*.jpg are the real Printful mockups (front shots, 800 px, under 80 KB).
+ *      TODO: cap.jpg is a DRAFT (garbled small text in the embroidery); regenerate it from head-only art.
  *   4. Then un-skip the test "merch has per-product urls and confirmed prices" in tests/ui/bookstore.test.tsx.
  * The app sells nothing: Buy is an outbound link to the store, and the shop holds no order or money code.
  */
@@ -31,7 +31,7 @@ export const SWEATER_COLORS: readonly SweaterColor[] = ["teal", "brick", "cream"
 export const COLOR_HEX: Record<SweaterColor, string> = { teal: "#2F7F86", brick: "#B9583F", cream: "#FBF7EF", ink: "#1F2A2E" };
 
 const item = (id: MerchId, name: string, priceUsd: number, wearable: boolean, extra: Partial<MerchItem> = {}): MerchItem => ({
-  id, name, priceUsd, photo: `/merch/${id}.png`, storeUrl: QUICK_STORE_URL, wearable, ...(wearable ? { outfit: id } : {}), ...extra,
+  id, name, priceUsd, photo: `/merch/${id}.jpg`, storeUrl: QUICK_STORE_URL, wearable, ...(wearable ? { outfit: id } : {}), ...extra,
 });
 const sweater = (defaultColor: SweaterColor): Partial<MerchItem> => ({ colors: SWEATER_COLORS, defaultColor });
 
