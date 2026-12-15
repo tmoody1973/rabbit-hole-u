@@ -1,12 +1,13 @@
-import { createRequire } from "node:module";
+// Vendored sloplint (MIT, ./sloplint/LICENSE). Plain imports, not a runtime require: the function bundler follows
+// imports and packs the file and its rules into the deployed function (a createRequire path is not traced and
+// failed with "Cannot find module" in production).
+// @ts-expect-error vendored CommonJS file, no type declarations
+import sloplint from "./sloplint/sloplint.cjs";
+import rules from "./sloplint/slop-rules.json";
 
-// Vendored sloplint (MIT, ./sloplint/LICENSE). Rules are loaded via require relative to this file
-// and passed in as data, so nothing depends on the cwd.
-const require = createRequire(import.meta.url);
-const { analyzeText } = require("./sloplint/sloplint.cjs") as {
+const { analyzeText } = sloplint as {
   analyzeText: (text: string, rules: unknown) => { score: number; findings: { id: string; match: string }[] };
 };
-const rules = require("./sloplint/slop-rules.json");
 
 export const MAX_SCORE = 25;
 
