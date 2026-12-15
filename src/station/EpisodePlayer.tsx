@@ -1,4 +1,4 @@
-import { safeUrl } from "../openui/safeUrl";
+import { safeEpisodeUrl, safeUrl } from "../openui/safeUrl";
 import type { Item } from "../shared/types";
 import { RATES, clock, setRate, useAudio, type AudioSource, type Rate } from "./audio";
 
@@ -6,8 +6,8 @@ const BTN = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-f
 
 /** The playable source for an episode item, or null when its feed gave no direct audio file (then it is a link-out). */
 export function episodeSource(item: Pick<Item, "title" | "meta">): AudioSource | null {
-  const src = item.meta.audio_url ?? item.meta.audioUrl;
-  if (typeof src !== "string") return null;
+  const src = safeEpisodeUrl(item.meta.audio_url ?? item.meta.audioUrl);
+  if (!src) return null; // no file, or a host we will not play from: the card links out instead
   const show = typeof item.meta.show === "string" ? item.meta.show : undefined;
   return { src, title: item.title, artist: show };
 }
@@ -55,7 +55,7 @@ export function EpisodePlayer({ item }: { item: Pick<Item, "title" | "url" | "me
   const playing = mine && a.playing;
   return (
     <article aria-label={item.title} className="grid gap-2 rounded-2xl border-2 border-ink bg-paper p-3">
-      <h3 className="font-heading text-base leading-snug font-bold">{item.title}</h3>
+      <h5 className="m-0 font-heading text-base leading-snug font-bold">{item.title}</h5>
       {typeof item.meta.show === "string" && (
         <p className="text-xs text-slate">
           {item.meta.show}
@@ -92,7 +92,7 @@ export function EpisodePlayer({ item }: { item: Pick<Item, "title" | "url" | "me
   );
 }
 
-/** Seek slider; arrow keys step 5 s natively. */
+/** Seek slider; arrow keys step 1 s natively (so the last second is reachable). */
 export function SeekBar({ enabled, time, duration }: { enabled: boolean; time: number; duration: number }) {
   const a = useAudio();
   return (
@@ -104,7 +104,7 @@ export function SeekBar({ enabled, time, duration }: { enabled: boolean; time: n
         aria-valuetext={`${clock(time)} of ${clock(duration)}`}
         min={0}
         max={Math.max(1, Math.floor(duration))}
-        step={5}
+        step={1}
         value={Math.min(Math.floor(time), Math.max(1, Math.floor(duration)))}
         disabled={!enabled || !duration}
         onChange={(e) => a.seek(Number(e.target.value))}

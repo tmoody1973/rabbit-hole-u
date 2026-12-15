@@ -177,6 +177,18 @@ describe("one thing plays at a time (M6)", () => {
     expect(pauseVideo).toHaveBeenCalledTimes(1);
   });
 
+  it("replacing one preview with another never resumes the episode in between", () => {
+    ctl.play(EP);
+    const ep = episodeEl();
+    const plays = vi.spyOn(ep, "play");
+    seam.play(PREVIEW);
+    seam.play("https://p.scdn.co/mp3-preview/def");
+    expect(plays).not.toHaveBeenCalled();
+    expect(ep.paused).toBe(true);
+    seam.stop();
+    expect(plays).toHaveBeenCalledTimes(1);
+  });
+
   it("starting an episode ends a playing preview", () => {
     ctl.installAudioController();
     seam.play(PREVIEW);

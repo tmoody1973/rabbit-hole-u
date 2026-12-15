@@ -143,12 +143,13 @@ describe("Library panel (B2, B7)", () => {
 });
 
 describe("registry", () => {
-  it("maps workshop and library, and unbuilt buildings get a placeholder in the shell", () => {
+  it("every building has a panel, and a selected building opens its dialog (none is left as a placeholder)", () => {
     expect(PANELS.workshop).toBe(WorkshopPanel);
     expect(PANELS.library).toBe(LibraryPanel);
-    act(() => select("station"));
+    for (const id of ["lecture_hall", "trophy_case", "registrar", "station"] as const) expect(PANELS[id]).toBeTruthy();
+    act(() => select("registrar"));
     render(<BuildingPanel state={{ status: "data", data: campus }} />);
-    expect(screen.getByRole("dialog", { name: /Radio station/ })).toBeTruthy();
-    expect(screen.getByText(/coming/i)).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /Registrar/ })).toBeTruthy();
+    expect(screen.queryByText(/coming/i)).toBeNull();
   });
 });

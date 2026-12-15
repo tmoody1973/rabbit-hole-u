@@ -2,12 +2,12 @@
 // buildings never restarts it. Anything else that makes sound (a lecture, a song preview, the voice) ducks it:
 // pause, remember the second, resume when every duck is released.
 import { useMemo, useSyncExternalStore } from "react";
-import { safeMediaUrl } from "../openui/safeUrl";
+import { safeEpisodeUrl, safeMediaUrl } from "../openui/safeUrl";
 import { audio as seam, setAudioController } from "../shared/audio";
 
 export const RATES = [0.75, 1, 1.25, 1.5, 2] as const;
 export type Rate = (typeof RATES)[number];
-export type DuckReason = "video" | "preview" | "voice";
+export type DuckReason = "video" | "preview" | "voice" | "countdown";
 
 export interface AudioSource {
   /** An https audio file on an allowlisted host (safeMediaUrl). */
@@ -22,11 +22,13 @@ export interface AudioState {
   duration: number;
   rate: Rate;
   ducks: DuckReason[];
+  /** A duck paused a playing episode and it will resume when the ducks are released. */
+  held: boolean;
   error: string | null;
 }
 
 const SKIP = 15;
-const idle: AudioState = { source: null, playing: false, time: 0, duration: 0, rate: 1, ducks: [], error: null };
+const idle: AudioState = { source: null, playing: false, time: 0, duration: 0, rate: 1, ducks: [], held: false, error: null };
 
 let el: HTMLAudioElement | null = null; // the episode
 let pv: HTMLAudioElement | null = null; // a song preview
@@ -38,7 +40,7 @@ const ducks = new Set<DuckReason>();
 const listeners = new Set<() => void>();
 
 const emit = (patch: Partial<AudioState>): void => {
-  snap = { ...snap, ...patch, ducks: [...ducks] };
+  snap = { ...snap, ...patch, ducks: [...ducks], held: ducks.size > 0 && resumeAt !== null };
   listeners.forEach((l) => l());
 };
 const subscribe = (l: () => void) => {
@@ -53,7 +55,10 @@ const sync = (): void => {
 };
 
 const start = (a: HTMLAudioElement, onFail?: () => void): void => {
-  void Promise.resolve(a.play()).catch(() => onFail?.());
+  // An AbortError means a pause or a new source arrived while play() was starting; that is not a refusal.
+  void Promise.resolve(a.play()).catch((e: unknown) => {
+    if ((e as { name?: string } | null)?.name !== "AbortError") onFail?.();
+  });
 };
 
 /** Created on first use; preload stays "none" until a source is chosen (reduced data). */
@@ -90,10 +95,23 @@ function mediaSession(source: AudioSource): void {
   on("seekto", (d) => d.seekTime != null && seek(d.seekTime));
 }
 
+function clearMediaSession(): void {
+  if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+  const ms = navigator.mediaSession;
+  ms.metadata = null;
+  for (const action of ["play", "pause", "seekbackward", "seekforward", "seekto"] as MediaSessionAction[]) {
+    try {
+      ms.setActionHandler(action, null);
+    } catch {
+      /* an action this browser does not support */
+    }
+  }
+}
+
 // ---- transport ----
-/** Start (or continue) an episode. False when the URL is not an https audio file on an allowed host. */
+/** Start (or continue) an episode. False when the URL is not an https audio file on an allowed episode host. */
 export function play(source: AudioSource): boolean {
-  const src = safeMediaUrl(source.src);
+  const src = safeEpisodeUrl(source.src);
   if (!src) {
     emit({ error: "That audio source isn't allowed." });
     return false;
@@ -122,7 +140,9 @@ export function pause(): void {
 export function seek(sec: number): void {
   if (!el) return;
   const max = Number.isFinite(el.duration) ? el.duration : Infinity;
-  el.currentTime = Math.min(Math.max(0, sec), max);
+  const to = Math.min(Math.max(0, sec), max);
+  el.currentTime = to;
+  if (resumeAt !== null) resumeAt = to; // a seek during a duck is where it comes back to
   sync();
 }
 export const skip = (delta: number): void => {
@@ -138,9 +158,10 @@ export function close(): void {
   resumeAt = null;
   if (el) {
     el.pause();
-    el.removeAttribute?.("src");
-    el.src = "";
+    el.removeAttribute?.("src"); // not `src = ""`: that fires an error event
+    el.load?.();
   }
+  clearMediaSession();
   emit({ source: null, playing: false, time: 0, duration: 0, error: null });
 }
 
@@ -173,31 +194,85 @@ export async function duckDuring<T>(reason: DuckReason, fn: () => Promise<T>): P
 }
 
 // ---- song previews (the audio seam) ----
-function stopPreview(): void {
+/** "ended": played out. "stopped": something else cut it off. "failed": the browser refused to start it. */
+export type PreviewEnd = "ended" | "stopped" | "failed";
+let previewDone: ((why: PreviewEnd) => void) | null = null;
+let previewHeld = false;
+
+/** `keepDuck` leaves the episode paused while one preview replaces another (no resume-then-pause blip). */
+function stopPreview(why: PreviewEnd = "stopped", keepDuck = false): void {
   if (!previewing) return;
   previewing = false;
+  previewHeld = false;
   pv?.pause();
-  unduck("preview");
+  const done = previewDone;
+  previewDone = null;
+  if (!keepDuck) unduck("preview");
+  done?.(why);
+}
+function previewEl(): HTMLAudioElement {
+  if (pv) return pv;
+  const a = new Audio();
+  a.addEventListener("ended", () => stopPreview("ended"));
+  a.addEventListener("error", () => stopPreview("ended"));
+  a.addEventListener("pause", () => {
+    // A natural end fires `pause` and then `ended`: leave it to the `ended` listener.
+    if (!previewHeld && !a.ended) stopPreview();
+  });
+  pv = a;
+  return a;
 }
 function playPreview(url: string): void {
   const src = safeMediaUrl(url);
   if (!src) return;
-  stopPreview();
-  if (!pv) {
-    pv = new Audio();
-    for (const ev of ["ended", "pause", "error"]) pv.addEventListener(ev, stopPreview);
-  }
-  pv.src = src;
+  stopPreview("stopped", true);
+  const a = previewEl();
+  a.src = src;
   previewing = true;
   duck("preview");
-  start(pv, stopPreview);
+  start(a, () => stopPreview("failed"));
+}
+
+// A silent clip. iOS Safari only lets an element play later (after an async lookup) if play() ran inside a tap.
+const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+/** Call inside a click handler before any await: unlocks the preview element for a later play(). */
+export function primePreview(): void {
+  if (previewing) return;
+  const a = previewEl();
+  a.src = SILENCE;
+  start(a);
+  a.pause();
+}
+
+/**
+ * Play a preview through the seam (so a lecture is paused) and call `done` when it ends ("ended") or something
+ * else cut it off ("stopped"). `hold`/`release` pause and resume it in place without ending it.
+ */
+export function playPreviewThen(url: string, done: (why: PreviewEnd) => void) {
+  seam.play(url);
+  if (!previewing) return null; // refused (not an allowed host) or failed at once
+  previewDone = done;
+  return {
+    stop: () => {
+      previewDone = null;
+      stopPreview();
+    },
+    hold: () => {
+      previewHeld = true;
+      pv?.pause();
+    },
+    release: () => {
+      previewHeld = false;
+      if (pv) start(pv, () => stopPreview("failed"));
+    },
+  };
 }
 
 /** Make this controller the one the seam drives. Called once at load; tests may call it again. */
 export function installAudioController(): void {
   setAudioController({
     play: playPreview,
-    stop: stopPreview,
+    stop: () => stopPreview(),
     duck: (r) => duck(r),
     unduck: (r) => unduck(r),
   });
@@ -209,6 +284,8 @@ export function resetAudio(): void {
   el = null;
   pv = null;
   previewing = false;
+  previewDone = null;
+  previewHeld = false;
   resumeAt = null;
   ducks.clear();
   snap = idle;

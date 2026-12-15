@@ -10,6 +10,7 @@ import { LibraryPanel } from "./LibraryPanel";
 import { AsyncBody, PanelShell } from "./PanelShell";
 import { RegistrarPanel } from "./RegistrarPanel";
 import { TrophyPanel } from "./TrophyPanel";
+import { StationPanel } from "./StationPanel";
 import { WorkshopPanel } from "./WorkshopPanel";
 
 export interface PanelProps {
@@ -24,6 +25,7 @@ export const PANELS: Partial<Record<BuildingId, ComponentType<PanelProps>>> = {
   lecture_hall: LecturePanel,
   trophy_case: TrophyPanel,
   registrar: RegistrarPanel,
+  station: StationPanel,
 };
 
 /** Renders the panel for the selected building; buildings without a panel yet get a placeholder in the shell. */
