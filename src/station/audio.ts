@@ -224,7 +224,7 @@ function previewEl(): HTMLAudioElement {
 }
 function playPreview(url: string): void {
   const src = safeMediaUrl(url);
-  if (!src) return;
+  if (!src || ducks.has("voice")) return; // nothing plays over the host on air
   stopPreview("stopped", true);
   const a = previewEl();
   a.src = src;

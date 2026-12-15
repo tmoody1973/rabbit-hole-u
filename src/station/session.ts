@@ -1,3 +1,4 @@
+import { audio as seam } from "../shared/audio";
 import { duck, unduck } from "./audio";
 import { ask, type AskResponse } from "../shared/api";
 import { flyTo, getState, lightTower, setOnAir, showPage } from "../state/store";
@@ -68,6 +69,10 @@ export function openSession(h: VoiceHandlers): Session {
   };
   const hide = () => finish("ended", TIME_UP);
 
+  // Rule 6: one source at a time. Silence previews, the countdown's speech and any claimed video before the host speaks.
+  seam.stop();
+  seam.pauseForeign();
+  window.speechSynthesis?.cancel();
   duck("voice");
   window.addEventListener("pagehide", hide);
   h.onState("connecting");
