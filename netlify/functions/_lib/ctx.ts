@@ -16,6 +16,9 @@ export interface Ctx {
   campusId: string;
 }
 
+/** Display name of the owner campus; visitor campuses are named by their stored username. */
+export const OWNER_NAME = "Tarik Moody";
+
 export const AUTHOR = { provider: "anthropic", model: "claude-sonnet-5-5" } as const;
 // Different provider from the author on purpose: the examiner is a second pair of eyes.
 export const FAST = { provider: "gemini", model: "gemini-3.8-flash" } as const;
@@ -30,3 +33,9 @@ export function jsonOf<T>(text: string, schema: z.ZodType<T>): T | null {
     return null;
   }
 }
+
+/** Control characters except \n and \t. NUL makes Postgres reject a text parameter, so user text is cleaned before it can reach a query. */
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+export const stripControl = (s: string) => s.replace(CONTROL, "");
+export const hasControl = (s: string) => stripControl(s) !== s;

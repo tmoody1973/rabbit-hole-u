@@ -79,7 +79,7 @@ export async function runCommittee(campusId: string, deps: { db?: Db; callFn?: C
     );
     out.push({ seat: r.seat.seat, provider: r.seat.provider, model: r.seat.model, report: r.report!, vote: r.vote! });
   }
-  for (const [k, text] of [["title", title], ["citation", citation], ["honors", honors]] as const) {
+  for (const [k, text] of [["title", title.slice(0, 120)], ["citation", citation.slice(0, 400)], ["honors", honors]] as const) {
     await db.query(
       `insert into prose (id, campus_id, kind, ref, text) values ($1,$2,'degree',$3,$4)
        on conflict (id) do update set text = excluded.text`,

@@ -104,7 +104,8 @@ describe("Trophy case (B4, U10)", () => {
   });
 
   it("shows no placed tile at all when the server omits placements, even if prizes say finalist", () => {
-    const bare = { ...campus, placements: undefined };
+    // the type now requires placements; this pins the panel's guard for a stale or partial payload
+    const bare = { ...campus, placements: undefined } as unknown as typeof campus;
     render(<TrophyPanel data={bare} onClose={() => {}} />);
     expect(screen.queryByRole("button", { name: /finalist/ })).toBeNull();
   });

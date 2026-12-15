@@ -90,7 +90,48 @@ const statusOf = (s: string | null): CampusPayload["status"] =>
   s === "ready" ? "ready" : s === "enrolling" || s === "queued" ? "enrolling" : "error";
 
 /** The whole campus payload, or null when the id is neither "owner" nor an enrolled visitor. */
-export async function loadCampus(db: Db, id: string): Promise<CampusPayload | null> {
+/** Same shape as CampusPayload["audible"] (src/shared/api.ts, panels lane); declared here until that field lands on this branch. */
+export type AudibleStats = { totalHours: number; byMonth: number[] };
+
+/** A bad stats row must not take the whole campus down: log it and leave `audible` out. */
+function parseAudible(text: string | undefined): AudibleStats | undefined {
+  if (!text) return undefined;
+  try {
+    const v = JSON.parse(text);
+    const ok = v && typeof v.totalHours === "number" && Number.isFinite(v.totalHours) && v.totalHours >= 0
+      && Array.isArray(v.byMonth) && v.byMonth.length === 12 && v.byMonth.every((n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 0);
+    if (ok) return { totalHours: v.totalHours, byMonth: v.byMonth };
+    console.error("owner:audible:stats has an unexpected shape; omitting audible");
+  } catch (e) {
+    console.error("owner:audible:stats is not valid JSON; omitting audible", (e as Error).message);
+  }
+  return undefined;
+}
+
+/** A committee seat plus its gateway receipt (numbers only); the key is left out when the seat has none. */
+export type SeatReceipt = { provider: string; model: string; tokensIn: number; tokensOut: number; costUsd?: number };
+const seatOf = (r: Rows[number]) => ({
+  seat: r.seat, provider: r.provider, model: r.model, report: r.report, vote: r.vote,
+  ...(r.rm ? { receipt: { provider: r.rp, model: r.rm, tokensIn: r.tokens_in, tokensOut: r.tokens_out, ...(r.cost_usd == null ? {} : { costUsd: Number(r.cost_usd) }) } satisfies SeatReceipt } : {}),
+});
+
+export type Placements = { winner: number; finalist: number; honorable: number };
+
+/** Devpost entries by best placement (winner > finalist > honorable), read from the prize text Devpost shows; one count per entry. */
+export function placementsOf(items: Pick<Item, "source" | "meta">[]): Placements {
+  const out = { winner: 0, finalist: 0, honorable: 0 };
+  for (const i of items) {
+    if (i.source !== "devpost") continue;
+    const prizes = Array.isArray(i.meta.prizes) ? (i.meta.prizes as unknown[]).filter((p): p is string => typeof p === "string" && p.trim() !== "") : [];
+    const other = (p: string) => !/finalist|hono(?:u)?rable/i.test(p);
+    if (prizes.some(other)) out.winner++;
+    else if (prizes.some((p) => /finalist/i.test(p))) out.finalist++;
+    else if (prizes.length) out.honorable++;
+  }
+  return out;
+}
+
+export async function loadCampus(db: Db, id: string): Promise<(CampusPayload & { audible?: AudibleStats; placements: Placements }) | null> {
   let status: CampusPayload["status"] = "ready";
   if (id !== "owner") {
     const [row] = await all(db, "select status, coalesce(expires_at < now(), false) as dead from campuses where id = $1", [id]);
@@ -103,12 +144,13 @@ export async function loadCampus(db: Db, id: string): Promise<CampusPayload | nu
     all(db, "select id, code, title, blurb, item_ids, credits from courses where campus_id = $1 order by code", p),
     all(db, "select project_item_id, source_item_id from reading_lists where campus_id = $1", p),
     all(db, "select building, text from pa_lines where campus_id = $1 order by building, length(id), id", p),
-    all(db, "select kind, ref, text from prose where campus_id = $1 and kind in ('countdown','degree')", p),
+    all(db, "select kind, ref, text from prose where campus_id = $1 and kind in ('countdown','degree','audible')", p),
     all(db, "select coalesce(sum(cost_usd), 0)::float8 cost, count(distinct provider)::int providers, count(*)::int calls from receipts where campus_id = $1", p),
     all(db, "select name, items_added, applied_at from campus_migrations where campus_id = $1 order by applied_at, name", p),
-    all(db, "select seat, provider, model, report, vote from committee where campus_id = $1 order by ctid", p),
+    all(db, `select c.seat, c.provider, c.model, c.report, c.vote, r.provider rp, r.model rm, r.tokens_in, r.tokens_out, r.cost_usd
+      from committee c left join receipts r on r.id = c.receipt_id where c.campus_id = $1 order by c.ctid`, p),
     all(db, `select (array_agg(question order by created_at desc, id desc))[1] question, count(*)::int n from requests
-      where campus_id = $1 and created_at > now() - interval '7 days' group by normalized order by n desc, max(created_at) desc limit 5`, p),
+      where campus_id = $1 and created_at > now() - interval '7 days' group by regexp_replace(normalized, E'^\\001[^\\001]*\\001', '') order by n desc, max(created_at) desc limit 5`, p),
     all(db, "select question, created_at from requests where campus_id = $1 order by created_at desc, id desc limit 5", p),
     wrapped(db, id),
   ]);
@@ -157,6 +199,8 @@ export async function loadCampus(db: Db, id: string): Promise<CampusPayload | nu
     };
   });
 
+  const audibleRow = prose.find((r) => r.kind === "audible" && r.ref === "stats")?.text as string | undefined;
+  const audible = parseAudible(audibleRow);
   const deg = (k: string) => prose.find((r) => r.kind === "degree" && r.ref === k)?.text as string | undefined;
   return {
     buildings: buildings(items), courses, coursesByBuilding, trails,
@@ -164,9 +208,11 @@ export async function loadCampus(db: Db, id: string): Promise<CampusPayload | nu
     wrapped: w, crate, pairs, countdown,
     colophon: { costUsd: cost[0].cost, providers: cost[0].providers, calls: cost[0].calls },
     migrations: { count: migs.length, list: migs.map((m) => ({ name: m.name, itemsAdded: m.items_added, appliedAt: iso(m.applied_at) })) },
-    committee: seats as CommitteeSeat[],
+    placements: placementsOf(items),
+    committee: seats.map(seatOf) as CommitteeSeat[],
     degree: deg("title") && deg("citation") ? { title: deg("title")!, citation: deg("citation")! } : null,
-    requests: { top: top.map((t) => ({ question: t.question, n: t.n })), last5: last5.map((r) => ({ question: r.question, at: iso(r.created_at) })) },
+    requests: { top: top.map((t) => ({ question: t.question, n: t.n })), last5: id === "owner" ? last5.map((r) => ({ question: r.question, at: iso(r.created_at) })) : [] },
+    ...(audible ? { audible } : {}),
     status,
   };
 }

@@ -70,3 +70,31 @@ def test_large_source_splits_into_numbered_parts(tmp_path):
     assert len(names) > 1 and names[0].endswith("owner-devpost-p1")
     assert all((mig / n / "migration.sql").stat().st_size < 3000 for n in names)
     assert len(set(n[:14] for n in names)) == len(names)
+
+
+def test_mixcloud_episode_source_is_picked_up_without_registration(tmp_path):
+    norm, derived, mig = setup(tmp_path, [item("a")])
+    write(norm / "mixcloud_episode.jsonl", [item("m", source="mixcloud_episode")])
+    names = bm.build(norm, derived, mig, now=NOW, log=lambda *_: None)
+    assert any(n.endswith("_owner-mixcloud_episode") for n in names)
+
+
+def test_audible_stats_ride_in_a_derived_prose_row(tmp_path):
+    norm, derived, mig = setup(tmp_path, [item("a")])
+    derived.mkdir()
+    (norm / "audible_stats.json").write_text(json.dumps(
+        {"months": {"2026-03": 0.012, "2026-05": 10.137, "2026-12": 1.387}, "total_hours_2026": 23.51}))
+    bm.build(norm, derived, mig, now=NOW, log=lambda *_: None)
+    sql = "\n".join((d / "migration.sql").read_text() for d in sorted(mig.iterdir()) if d.name.endswith("owner-derived"))
+    row = next(s for s in sql.splitlines() if "owner:audible:stats" in s)
+    assert "'audible'" in row and "'stats'" in row
+    payload = json.loads(row.split("'stats', '", 1)[1].split("', NULL", 1)[0])
+    assert payload["totalHours"] == 23.5
+    assert payload["byMonth"] == [0, 0, 0.012, 0, 10.137, 0, 0, 0, 0, 0, 0, 1.387]
+
+
+def test_no_stats_file_means_no_audible_row(tmp_path):
+    norm, derived, mig = setup(tmp_path, [item("a")])
+    derived.mkdir()
+    bm.build(norm, derived, mig, now=NOW, log=lambda *_: None)
+    assert "owner:audible" not in "".join((d / "migration.sql").read_text() for d in mig.iterdir())

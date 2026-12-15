@@ -198,4 +198,93 @@ describe("POST /api/ask", () => {
     expect(r.body.openui).toContain("Nothing on file");
     expect((await db.query<any>("select kind from pages where id = $1", [r.body.pageId])).rows[0].kind).toBe("empty");
   });
+
+  it("NUL and other control characters in user text never cause a 500", async () => {
+    const m = scripted({});
+    const r = await ask({ campusId: "owner", question: "what\u0000 about\u0007 jazz\n?" }, { db, call: m.call });
+    expect(r.status).toBe(200);
+    const bad = await ask({ campusId: "own\u0000er", question: "jazz" }, { db, call: m.call });
+    expect(bad.status).toBe(400);
+    const stored = await db.query<any>("select question from pages");
+    expect(stored.rows[0].question).not.toMatch(/[\u0000\u0007]/);
+  });
+
+  describe("scope", () => {
+    const composeSees = async (question: string, scope?: string) => {
+      let seen = "";
+      // Cites the first retrieved id, so the page validates whatever the scope retrieved.
+      const m = scripted({
+        compose: (_n, user) => {
+          seen ||= user;
+          const id = /(?:youtube|github_repo):\w+/.exec(user)![0];
+          return `root = TranscriptPage("t", "a", [ItemCard("${id}", "x", "${id.split(":")[0]}", "Mar 5")])`;
+        },
+        examine: () => '{"failing":[]}',
+      });
+      const r = await ask({ ...q(question), ...(scope ? { scope } : {}) }, { db, call: m.call });
+      return { r, seen };
+    };
+
+    it("scope limits retrieval to that source; scope wins over the question's own cues", async () => {
+      const open = await composeSees("march");
+      expect(open.seen).toContain("youtube:v1");
+      expect(open.seen).toContain("github_repo:r1");
+      await db.exec("truncate pages, requests, receipts");
+      const repo = await composeSees("march", "github_repo");
+      expect(repo.seen).toContain("github_repo:r1");
+      expect(repo.seen).not.toContain("youtube:v1");
+      await db.exec("truncate pages, requests, receipts");
+      const lect = await composeSees("march", "lectures");
+      expect(lect.seen).toContain("youtube:v1");
+      expect(lect.seen).not.toContain("github_repo:r1");
+      await db.exec("truncate pages, requests, receipts");
+      // "videos" cue says youtube; scope github_repo wins.
+      const win = await composeSees("march videos", "github_repo");
+      expect(win.seen).not.toContain("youtube:v1");
+    });
+
+    it("scoped and unscoped answers never share a cache row; the same scope does", async () => {
+      const a = await composeSees("march");
+      const b = await composeSees("march", "lectures");
+      if (a.r.status !== 200 || b.r.status !== 200) throw new Error("expected 200");
+      expect(b.r.body.fromStacks).toBe(false);
+      expect(b.r.body.pageId).not.toBe(a.r.body.pageId);
+      const again = await composeSees("MARCH ", "lectures");
+      if (again.r.status !== 200) throw new Error("expected 200");
+      expect(again.r.body.fromStacks).toBe(true);
+      expect(again.r.body.pageId).toBe(b.r.body.pageId);
+    });
+
+    it("an unscoped question that looks like a scope prefix cannot hit the scoped row", async () => {
+      const scoped = await composeSees("march", "lectures");
+      const forged = await composeSees("[lectures] march");
+      const ctl = await composeSees("\u0001lectures\u0001march");
+      if (scoped.r.status !== 200 || forged.r.status !== 200 || ctl.r.status !== 200) throw new Error("expected 200");
+      expect(forged.r.body.fromStacks).toBe(false);
+      expect(forged.r.body.pageId).not.toBe(scoped.r.body.pageId);
+      expect(ctl.r.body.fromStacks).toBe(false);
+      expect(ctl.r.body.pageId).not.toBe(scoped.r.body.pageId);
+      const keys = (await db.query<any>("select normalized from pages")).rows.map((r) => r.normalized);
+      expect(new Set(keys).size).toBe(keys.length);
+      expect(keys.filter((k: string) => k.includes("\u0001")).length).toBe(1);
+    });
+
+    it("scope that is not a short string is a 400 that lists the accepted values", async () => {
+      for (const scope of [null, 7, ["lectures"], "x".repeat(40)]) {
+        const r = await ask({ ...q("march"), scope }, { db, call: scripted({}).call });
+        expect(r.status).toBe(400);
+        expect(JSON.stringify(r.body)).toContain("scope must be one of");
+      }
+    });
+
+    it("an unknown scope is a 400 naming the accepted values, with no model call", async () => {
+      for (const scope of ["nope", "constructor", "__proto__", ""]) {
+        const m = scripted({});
+        const r = await ask({ ...q("march"), scope }, { db, call: m.call });
+        expect(r.status).toBe(400);
+        expect(JSON.stringify(r.body)).toContain("lectures");
+        expect(m.total()).toBe(0);
+      }
+    });
+  });
 });

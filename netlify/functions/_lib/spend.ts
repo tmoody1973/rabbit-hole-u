@@ -4,6 +4,8 @@ import { makeSpend, type CallFn, type Spend } from "../../../ingest/lib/model";
 
 /** A visitor enrollment may spend at most this much before it aborts. */
 export const VISITOR_CAP_USD = 0.5;
+/** Rate-limit backoff a visitor run may sleep in total (15 s, then 30 s), so E1 cannot be eaten by retries. */
+export const VISITOR_MAX_SLEEP_MS = 45_000;
 
 /**
  * The derive step's Spend (retry on rate limits, spend cap) bound to one visitor campus:
@@ -18,5 +20,5 @@ export function campusSpend(db: Db, campusId: string, callFn: CallFn = callModel
     );
   };
   // makeSpend's own receipts file is never written: its record hook is replaced by ours.
-  return makeSpend("/dev/null", cap, (o) => callFn({ ...o, campusId }, { record }));
+  return makeSpend("/dev/null", cap, (o) => callFn({ ...o, campusId }, { record }), undefined, VISITOR_MAX_SLEEP_MS);
 }

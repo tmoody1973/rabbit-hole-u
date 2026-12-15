@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildCourses, type Item } from "../ingest/derive";
+import { buildCourses, tagAll, type Item } from "../ingest/derive";
 import { Cache, makeSpend } from "../ingest/lib/model";
 
 const item = (id: string, source: string): Item => ({ id, source, building: "x", title: id, summary: null, url: null, happened_at: "2026-03-01T00:00:00Z", meta: {} });
@@ -42,5 +42,27 @@ describe("buildCourses", () => {
     expect(courses.find((c) => c.kind === "independent")!.item_ids).toEqual(expect.arrayContaining(["github_star:x1", "github_star:x2", "rhythm_lab:i"]));
     expect(find("Dev").credits).toBe(3);
     for (const c of courses) { expect(c.credits).toBe(Math.min(5, Math.ceil(c.item_ids.length / 4))); expect(c.blurb.length).toBeGreaterThan(0); }
+  });
+});
+
+describe("tagAll waves", () => {
+  it("gives the same tags at concurrency 1 and 4, and 4 runs four batches at once", async () => {
+    const items = Array.from({ length: 200 }, (_, i) => item(`github_star:z${i}`, "github_star"));
+    const run = async (concurrency: number) => {
+      let live = 0, peak = 0;
+      const spend = makeSpend(join(mkdtempSync(join(tmpdir(), "t-")), "r.jsonl"), 5, async (o) => {
+        live++; peak = Math.max(peak, live);
+        await new Promise((r) => setTimeout(r, 5));
+        live--;
+        const n = (o.user.match(/^\d+\. /gm) ?? []).length;
+        return { text: JSON.stringify({ tags: Object.fromEntries(Array.from({ length: n }, (_, k) => [String(k), [`t${k % 3}`]])) }), receipt: rec(o) };
+      });
+      const tags = await tagAll(items, spend, new Cache(mkdtempSync(join(tmpdir(), "tc-"))), concurrency);
+      return { tags: [...tags], peak };
+    };
+    const seq = await run(1), par = await run(4);
+    expect(par.tags).toEqual(seq.tags);
+    expect(seq.peak).toBe(1);
+    expect(par.peak).toBe(4);
   });
 });

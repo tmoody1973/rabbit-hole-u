@@ -47,3 +47,23 @@ describe("derive helpers", () => {
     expect(pickLooseHit({ ...t2, title: "Satellite (Remix)" }, [song("Satellite", "Thundercat")])).toBeNull();
   });
 });
+
+describe("spend backoff budget", () => {
+  it("is per call: four concurrent calls each hit 429 once and none exhausts another's 45 s", async () => {
+    const slept: number[] = [];
+    const seen = new Set<string>();
+    const spend = makeSpend(join(mkdtempSync(join(tmpdir(), "b-")), "r.jsonl"), 5, async (o) => {
+      if (!seen.has(o.user)) { seen.add(o.user); throw new Error("429 rate limited"); } // each call's first attempt fails
+      return { text: "{}", receipt: fakeReceipt(0.001) };
+    }, async (ms) => void slept.push(ms), 45_000);
+    const base = { provider: "anthropic" as const, model: "claude-sonnet-5-5", system: "s", maxTokens: 10, purpose: "t" };
+    await Promise.all(["a", "b", "c", "d"].map((u) => spend.call({ ...base, user: u })));
+    expect(slept).toEqual([15_000, 15_000, 15_000, 15_000]); // a shared counter would stop the 4th at 60 s > 45 s
+  });
+  it("one call that keeps failing gives up once its own budget is spent", async () => {
+    const slept: number[] = [];
+    const spend = makeSpend(join(mkdtempSync(join(tmpdir(), "b-")), "r.jsonl"), 5, async () => { throw new Error("429"); }, async (ms) => void slept.push(ms), 45_000);
+    await expect(spend.call({ provider: "anthropic", model: "claude-sonnet-5-5", system: "s", user: "u", maxTokens: 10, purpose: "t" })).rejects.toThrow("429");
+    expect(slept).toEqual([15_000, 30_000]);
+  });
+});

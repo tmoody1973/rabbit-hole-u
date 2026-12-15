@@ -5,11 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { EnrollResponse, EnrollStatus } from "../../../src/shared/api";
 import { buildCourses, readingLists, tagAll, type Item } from "../../../ingest/derive";
-import { Cache, type CallFn } from "../../../ingest/lib/model";
+import { Cache, ROLES, type CallFn } from "../../../ingest/lib/model";
 import { gated } from "../../../ingest/lib/prose";
 import { runCommittee } from "./committee";
 import type { Db } from "./ctx";
 import { campusSpend } from "./spend";
+import { issueTranscript } from "./transcript";
 
 const NAME = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/;
 export const validUsername = (raw: string): string | null => {
@@ -21,7 +22,7 @@ const PER_MINUTE = 5; // E6
 const REUSE_HOURS = 24; // E4
 const EXPIRE_DAYS = 7; // E5
 const MAX_REPOS = 60;
-const MAX_STARS = 300;
+const MAX_STARS = 120; // E1: fewer stars, fewer tagging batches (50 items each)
 type Step = EnrollStatus["step"];
 type Fail = "unknown_user" | "no_2026_activity";
 
@@ -42,10 +43,31 @@ async function wait(db: Db): Promise<number> {
   return rows[0].n < PER_MINUTE ? 0 : Math.max(1, Math.ceil(rows[0].wait));
 }
 
-// ponytail: count-then-insert is not atomic; two simultaneous requests can both take the fifth slot.
-async function launch(db: Db, d: EnrollDeps, campusId: string, username: string) {
-  await db.query("insert into enroll_log (username) values ($1)", [username]);
-  await d.start(campusId);
+/**
+ * Takes a rate-limit slot atomically enough: insert our log row first, then rank it among the rows of the last
+ * 60 s (oldest first, ties by physical position). Rank 5 or lower proceeds; anything above gives the row back and queues.
+ * ponytail: a row that commits late can still be missed by a faster counter; the window is one statement wide.
+ */
+async function takeSlot(db: Db, username: string): Promise<{ ok: true } | { ok: false; retryInSec: number }> {
+  const ins = await db.query("insert into enroll_log (username) values ($1) returning created_at::text as ts, ctid::text as tid", [username]);
+  const { ts, tid } = ins.rows[0]; // as text: a JS Date would drop the microseconds and the row would not rank itself
+  const r = await db.query(
+    "select count(*)::int rank from enroll_log where created_at > now() - interval '60 seconds' and (created_at, ctid) <= ($1::timestamptz, $2::tid)",
+    [ts, tid],
+  );
+  if (r.rows[0].rank <= PER_MINUTE) return { ok: true };
+  await db.query("delete from enroll_log where ctid = $1::tid", [tid]);
+  return { ok: false, retryInSec: Math.max(1, await wait(db)) };
+}
+
+/** Starts the pipeline; a start that fails marks the campus error (retryable by enrolling again). */
+async function launch(db: Db, d: EnrollDeps, campusId: string) {
+  try {
+    await d.start(campusId);
+  } catch (e) {
+    console.error(`could not start enrollment ${campusId}`, e);
+    await db.query("update campuses set status = 'error', step = null, error = 'failed' where id = $1", [campusId]);
+  }
 }
 
 export async function enrollRequest(raw: unknown, d: EnrollDeps): Promise<{ status: 200 | 400; body: EnrollResponse | { message: string } }> {
@@ -62,13 +84,14 @@ export async function enrollRequest(raw: unknown, d: EnrollDeps): Promise<{ stat
   if (rows[0]) return { status: 200, body: { campusId: rows[0].id, status: rows[0].status } };
 
   const campusId = `v_${randomBytes(6).toString("hex")}`;
-  const queued = (await wait(db)) > 0;
+  const queued = !(await takeSlot(db, username)).ok;
   await db.query(
     `insert into campuses (id, username, status, expires_at) values ($1, $2, $3, now() + interval '${EXPIRE_DAYS} days')`,
     [campusId, username, queued ? "queued" : "enrolling"],
   );
-  if (!queued) await launch(db, d, campusId, username);
-  return { status: 200, body: { campusId, status: queued ? "queued" : "enrolling" } };
+  if (!queued) await launch(db, d, campusId);
+  const failed = !queued && (await db.query("select status from campuses where id = $1", [campusId])).rows[0].status === "error";
+  return { status: 200, body: { campusId, status: queued ? "queued" : failed ? "error" : "enrolling" } };
 }
 
 const STEPS: Step[] = ["repos", "stars", "courses", "transcript", "done"];
@@ -77,16 +100,24 @@ export async function enrollStatus(rawName: string, d: EnrollDeps): Promise<{ st
   const username = validUsername(rawName);
   if (!username) return { status: 400, body: { message: "That doesn't look like a GitHub username." } };
   const { db } = d;
-  const { rows } = await db.query("select id, status, step, error from campuses where username = $1 order by created_at desc limit 1", [username]);
+  const { rows } = await db.query("select id, status, step, error, (expires_at < now()) as expired from campuses where username = $1 order by created_at desc limit 1", [username]);
   let c = rows[0];
   if (!c) return { status: 404, body: { message: "Nobody by that name has enrolled yet." } };
+  if (c.expired) return { status: 404, body: { message: "That campus has expired. Enroll again." } };
   if (c.status === "queued") {
-    const retryInSec = await wait(db);
-    if (retryInSec > 0) return { status: 200, body: { status: "queued", step: "repos", error: "queued", retryInSec } };
-    // A slot is free: the poll promotes the queued enrollment. Only one poller wins the update.
-    const won = await db.query("update campuses set status = 'enrolling' where id = $1 and status = 'queued' returning id", [c.id]);
-    if (won.rows[0]) await launch(db, d, c.id, username);
-    c = { ...c, status: "enrolling" };
+    // Promotion restarts created_at so the 30 minute sweep measures run time, not queue time.
+    // Only one poller wins the claim, then it must also win a rate-limit slot or the campus goes back in the queue.
+    const won = await db.query("update campuses set status = 'enrolling', created_at = now() where id = $1 and status = 'queued' returning id", [c.id]);
+    if (won.rows[0]) {
+      const slot = await takeSlot(db, username);
+      if (!slot.ok) {
+        await db.query("update campuses set status = 'queued' where id = $1", [c.id]);
+        return { status: 200, body: { status: "queued", step: "repos", error: "queued", retryInSec: slot.retryInSec } };
+      }
+      await launch(db, d, c.id);
+    }
+    c = (await db.query("select id, status, step, error from campuses where id = $1", [c.id])).rows[0];
+    if (c.status === "queued") return { status: 200, body: { status: "queued", step: "repos", error: "queued", retryInSec: Math.max(1, await wait(db)) } };
   }
   const step = (STEPS as string[]).includes(c.step) ? (c.step as Step) : "repos";
   if (c.status === "ready") return { status: 200, body: { status: "ready", step: "done" } };
@@ -171,7 +202,7 @@ async function enrich(db: Db, campusId: string, items: Item[], d: PipelineDeps) 
   const spend = campusSpend(db, campusId, d.callFn);
   const cache = new Cache(mkdtempSync(join(tmpdir(), "visitor-")));
   const by = new Map(items.map((i) => [i.id, i]));
-  const tags = await tagAll(items, spend, cache);
+  const tags = await tagAll(items, spend, cache, 4);
   const courses = await buildCourses(items, tags, [], by, spend, cache);
   const reading = await readingLists(items, tags, by, spend, cache);
   await insertPassages(db, campusId, items, tags);
@@ -198,7 +229,7 @@ async function transcript(db: Db, campusId: string, repos: number, stars: number
   let text = template;
   try {
     const r = await spend.call({
-      provider: "anthropic", model: "claude-sonnet-5-5", maxTokens: 300, purpose: "visitor:transcript",
+      ...ROLES.prose, maxTokens: 300, purpose: "visitor:transcript",
       system: "You write the two-sentence opening of a student's transcript at a small university built from their 2026 GitHub activity. Plain, specific, no dashes, no hype. Use only the numbers given.",
       user: JSON.stringify({ repos, starred_repos: stars, courses: courses.length, credits }),
     });
@@ -225,6 +256,8 @@ export async function runEnrollment(campusId: string, username: string, d: Pipel
     await setStep(db, campusId, "transcript");
     await runCommittee(campusId, { db, callFn: d.callFn });
     await transcript(db, campusId, repos.length, stars.length, courses, spend);
+    // The page itself is derived from the rows above; if it fails here, /api/ask kind=transcript builds it on demand.
+    await issueTranscript(db, campusId).catch((e) => console.error(`transcript page failed for ${campusId}`, e));
     await db.query("update campuses set status = 'ready', step = 'done' where id = $1", [campusId]);
   } catch (e) {
     const code = e instanceof EnrollError ? e.code : "failed";
@@ -235,10 +268,12 @@ export async function runEnrollment(campusId: string, username: string, d: Pipel
 
 // ---------- expiry (E5) ----------
 
-const OWNED = ["items", "courses", "reading_lists", "pa_lines", "prose", "committee", "receipts", "pages", "requests"]; // passages go with items (cascade)
+const OWNED = ["items", "courses", "reading_lists", "pa_lines", "prose", "committee", "receipts", "pages", "requests", "campus_migrations"]; // passages go with items (cascade)
 
 /** Deletes visitor campuses past seven days, every row under them, and old rate-limit log rows. */
 export async function expireVisitors(db: Db): Promise<number> {
+  // A pipeline that never reported back (its start was lost or its function died) must not read "enrolling" forever.
+  await db.query("update campuses set status = 'error', step = null, error = 'failed' where status = 'enrolling' and created_at < now() - interval '30 minutes'");
   const { rows } = await db.query(`select id from campuses where expires_at < now() or created_at < now() - interval '${EXPIRE_DAYS} days'`);
   const ids = rows.map((r) => r.id as string);
   if (ids.length) {

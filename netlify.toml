@@ -3,3 +3,9 @@
   publish = "dist"
   functions = "netlify/functions"
   edge_functions = "netlify/edge-functions"
+
+# A transcript link is an app route: serve the shell (the share-meta edge function adds the preview tags).
+[[redirects]]
+  from = "/t/*"
+  to = "/index.html"
+  status = 200

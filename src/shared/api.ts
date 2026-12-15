@@ -19,11 +19,10 @@ export interface PageResponse {
   question: string;
   openui: string;
   receipts: Receipt[];
-  // The backend lane serves both (netlify/functions/page.ts on this branch predates it, so they are optional until the merge).
   /** The campus the page was written about: "owner" or a visitor campus id. */
-  campusId?: string;
+  campusId: string;
   /** Display name for that campus ("Tarik Moody", or the visitor's GitHub username). */
-  campusName?: string;
+  campusName: string;
 }
 export interface EnrollResponse {
   campusId: string;
@@ -53,8 +52,7 @@ export interface CampusPayload {
   requests: { top: { question: string; n: number }[]; last5: { question: string; at: string }[] };
   status: "ready" | "enrolling" | "error";
   /** Devpost entries counted once by best placement (winner > finalist > honorable), from the prize text. */
-  // Optional only until the backend lane merges (netlify/functions/_lib/campus-queries.ts here predates it); panels read it with `?? 0`.
-  placements?: Placements;
+  placements: Placements;
   /** Audible listening stats (audible_stats.json); the Library wing says so when absent. */
   audible?: AudibleStats;
 }
