@@ -102,6 +102,21 @@ describe("Bought → on air (S9)", () => {
     fireEvent.click(within(row).getByRole("button"));
     expect(getState().trail).toBe("apple_purchase:1");
   });
+  it("pressing the same row again turns its trail off; leaving clears it; a missing days count never says NaN (I3)", () => {
+    const { unmount } = render(<BoughtOnAir pairs={pairs as unknown as CampusPayload["pairs"]} />);
+    const btn = () => within(screen.getByText("Help Africa").closest("li")!).getByRole("button");
+    fireEvent.click(btn());
+    expect(getState().trail).toBe("apple_purchase:1");
+    expect(btn().getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(btn());
+    expect(getState().trail).toBeNull();
+    fireEvent.click(btn());
+    unmount();
+    expect(getState().trail).toBeNull();
+    const bad = [{ ...pairs[0]!, days: undefined }];
+    const r = render(<BoughtOnAir pairs={bad as unknown as CampusPayload["pairs"]} />);
+    expect(r.container.textContent).not.toContain("NaN");
+  });
   it("says so when there are no pairs", () => {
     render(<BoughtOnAir pairs={[]} />);
     expect(screen.getByText(/off the air/i)).toBeTruthy();
