@@ -144,16 +144,35 @@ describe("GET /api/campus", () => {
     expect("audible" in (await campus("visitor1", { db }))!).toBe(false);
   });
 
+  // I5: only requests that produced a stored answer page are shown, so a typed insult that got "nothing on file" never reaches the landing campus.
+  const asked = async (q: string, normalized: string, kind: string | null = "answer") => {
+    const id = `pg_${Math.random().toString(36).slice(2)}`;
+    if (kind) await db.query("insert into pages (id, campus_id, kind, question, normalized, openui) values ($1,'owner',$2,$3,$4,'root = x')", [id, kind, q, normalized]);
+    await db.query("insert into requests (campus_id, question, normalized, page_id) values ('owner',$1,$2,$3)", [q, normalized, kind ? id : null]);
+  };
+
   it("N4: requests.last5 and top update after a request is stored", async () => {
-    await db.query("insert into requests (campus_id, question, normalized) values ('owner','Why jazz?','why jazz')");
-    await db.query("insert into requests (campus_id, question, normalized) values ('owner','why  JAZZ?','why jazz')");
+    await asked("Why jazz?", "why jazz");
+    await asked("why  JAZZ?", "why jazz");
     const r = (await campus("owner", { db }))!.requests;
     expect(r.last5[0].question).toBe("why  JAZZ?");
     expect(r.top[0]).toMatchObject({ n: 2 });
   });
 
+  it("I5: a request with no stored page, or only a 'nothing on file' page, is left out of top and last5", async () => {
+    await asked("a good question", "a good question");
+    await asked("rude words", "rude words", null);
+    await asked("buy my pills", "buy my pills", "empty");
+    const r = (await campus("owner", { db }))!.requests;
+    const all = [...r.top.map((t) => t.question), ...r.last5.map((t) => t.question)];
+    expect(all).toContain("a good question");
+    expect(all).not.toContain("rude words");
+    expect(all).not.toContain("buy my pills");
+  });
+
   it("top groups a scoped ask with the same unscoped question and shows the raw question text", async () => {
-    await db.query("insert into requests (campus_id, question, normalized) values ('owner','Scoped Q','why scoped'),('owner','Scoped Q','\u0001lectures\u0001why scoped')");
+    await asked("Scoped Q", "why scoped");
+    await asked("Scoped Q", "\u0001lectures\u0001why scoped");
     const t = (await campus("owner", { db }))!.requests.top.find((x) => x.question === "Scoped Q");
     expect(t).toMatchObject({ n: 2 });
   });

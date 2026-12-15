@@ -149,9 +149,12 @@ export async function loadCampus(db: Db, id: string): Promise<(CampusPayload & {
     all(db, "select name, items_added, applied_at from campus_migrations where campus_id = $1 order by applied_at, name", p),
     all(db, `select c.seat, c.provider, c.model, c.report, c.vote, r.provider rp, r.model rm, r.tokens_in, r.tokens_out, r.cost_usd
       from committee c left join receipts r on r.id = c.receipt_id where c.campus_id = $1 order by c.ctid`, p),
-    all(db, `select (array_agg(question order by created_at desc, id desc))[1] question, count(*)::int n from requests
-      where campus_id = $1 and created_at > now() - interval '7 days' group by regexp_replace(normalized, E'^\\001[^\\001]*\\001', '') order by n desc, max(created_at) desc limit 5`, p),
-    all(db, "select question, created_at from requests where campus_id = $1 order by created_at desc, id desc limit 5", p),
+    // I5: only requests that produced a stored answer page; visitor-typed text with no page is never shown.
+    all(db, `select (array_agg(r.question order by r.created_at desc, r.id desc))[1] question, count(*)::int n from requests r
+      join pages pg on pg.id = r.page_id and pg.kind = 'answer'
+      where r.campus_id = $1 and r.created_at > now() - interval '7 days' group by regexp_replace(r.normalized, E'^\\001[^\\001]*\\001', '') order by n desc, max(r.created_at) desc limit 5`, p),
+    all(db, `select r.question, r.created_at from requests r join pages pg on pg.id = r.page_id and pg.kind = 'answer'
+      where r.campus_id = $1 order by r.created_at desc, r.id desc limit 5`, p),
     wrapped(db, id),
   ]);
   const items = itemRows.map(toItem);
