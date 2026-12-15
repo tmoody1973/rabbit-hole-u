@@ -118,3 +118,18 @@ describe("useOutfit", () => {
     expect(paintOf(draws.at(-1)!).uniforms.tint!.value.toArray()).toEqual([0.03, 0.2, 0.22]);
   });
 });
+
+describe("cap.glb (review: cap try-on)", () => {
+  it("ships a lit, textured, opaque cap: base colour texture, no dark factor, no emissive, own material", async () => {
+    const { readFileSync } = await import("node:fs");
+    const d = readFileSync("public/models/cap.glb");
+    const json = JSON.parse(d.subarray(20, 20 + d.readUInt32LE(12)).toString("utf8"));
+    expect(json.materials).toHaveLength(1);
+    const m = json.materials[0];
+    expect(m.pbrMetallicRoughness.baseColorTexture).toBeDefined(); // a missing map renders white or, with a dark factor, black
+    expect(m.pbrMetallicRoughness.baseColorFactor ?? [1, 1, 1, 1]).toEqual([1, 1, 1, 1]);
+    expect(m.alphaMode ?? "OPAQUE").toBe("OPAQUE");
+    expect(m.emissiveFactor).toBeUndefined();
+    expect(json.images).toHaveLength(1);
+  });
+});

@@ -42,7 +42,7 @@ function useProp(url: string, size: number) {
  */
 export function Tabs() {
   const idleG = useGLTF(IDLE, false, true), walkG = useGLTF(WALK, false, true), waveG = useGLTF(WAVE, false, true);
-  const cap = useProp(CAP, 0.8), tote = useProp(TOTE, 0.75);
+  const cap = useProp(CAP, 1.15), tote = useProp(TOTE, 0.75);
   const outfit = useApp((s) => s.outfit);
   const outfitColor = useApp((s) => s.outfitColor);
   const view = useApp((s) => s.view);
