@@ -20,6 +20,10 @@ PLAYLISTS = {
 API = "https://www.googleapis.com/youtube/v3/"
 # Definitive "this video has no transcript" answers (cached); anything else is transient.
 NO_TRANSCRIPT = (NoTranscriptFound, TranscriptsDisabled, VideoUnavailable, AgeRestricted)
+# `--partial`: when YouTube blocks this IP, keep going with what is cached; the rest get the spec's title+description
+# fallback, and are NOT cached, so a later run can still fetch them.
+ALLOW_PARTIAL = "--partial" in sys.argv
+_blocked = False
 
 
 def _api(endpoint, **params):
@@ -59,9 +63,12 @@ def fetch_videos(ids):
 
 def fetch_transcript(video_id):
     """-> [(start_second, text)] or None when the video has no transcript. Cached locally."""
+    global _blocked
     cache = common.CACHE_DIR / "yt_transcripts" / f"{video_id}.json"
     if cache.exists():
         return json.loads(cache.read_text())
+    if _blocked:
+        return None
     try:
         snippets = YouTubeTranscriptApi().fetch(video_id)
         segs = [[int(s.start), s.text.replace("\n", " ")] for s in snippets]
@@ -69,6 +76,9 @@ def fetch_transcript(video_id):
         segs = None
     except (IpBlocked, RequestBlocked):
         # YouTube throttles after ~25 quick requests. Cached progress is kept; rerun later to resume.
+        if ALLOW_PARTIAL:
+            _blocked = True
+            return None
         raise SystemExit(f"YouTube blocked this IP at {video_id}; {len(list(cache.parent.glob('*.json')))} "
                          "transcripts cached. Wait and rerun (nothing written).")
     cache.parent.mkdir(parents=True, exist_ok=True)
@@ -108,7 +118,7 @@ def run(out_dir=common.OUT_DIR, playlists=PLAYLISTS):
             print(f"  transcript {vid}", file=sys.stderr, flush=True)
             cached = (common.CACHE_DIR / 'yt_transcripts' / f'{vid}.json').exists()
             segs = fetch_transcript(vid)
-            time.sleep(0 if cached else 4)  # YouTube throttles fast clients
+            time.sleep(0 if cached or _blocked else 4)  # YouTube throttles fast clients
             # happened_at = playlistItem publishedAt = when added to the playlist (the only 'added' date the API gives)
             meta = {"channel": d["channel"], "video_id": vid, "playlist": ptitle,
                     "has_transcript": bool(segs), "date_basis": "playlist_added"}
