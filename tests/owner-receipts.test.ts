@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -10,7 +10,8 @@ const BUILDER = join(process.cwd(), "ingest/build_migrations.py");
 const jsonl = (rows: unknown[]) => rows.map((r) => JSON.stringify(r)).join("\n") + "\n";
 const rcpt = (n: number) => ({ purpose: `derive-${n}`, provider: "anthropic", model: "claude-sonnet-5-5", tokensIn: n, tokensOut: n, ms: n, costUsd: 0.01 * n });
 
-describe("owner derived migration and runtime receipts (T8-1)", () => {
+// Needs the local Python venv and the personal data folders, which are not in the public repo (decision 007).
+describe.skipIf(!existsSync(PY))("owner derived migration and runtime receipts (T8-1)", () => {
   const root = mkdtempSync(join(tmpdir(), "owner-rcpt-"));
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 

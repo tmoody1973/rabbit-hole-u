@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -12,7 +12,8 @@ const NAME = "20261215050000_owner-countdown-new-releases";
 const TEN = ["RLT02780", "RLT05493", "RLT06206", "RLT06211", "RLT07740", "RLT09016", "RLT09023", "RLT05526", "RLT09028", "RLT06320"].map((s) => `rhythm_lab:${s}`);
 const OLD_ONE = "rhythm_lab:RLT00738"; // Cal Tjader, the old number one
 
-describe("corrective countdown migration on top of production", () => {
+// This migration holds personal data, so it is not in the public repo (decision 007); the test runs only where it exists.
+describe.skipIf(!existsSync(join(SRC, NAME)))("corrective countdown migration on top of production", () => {
   let dir: string;
   let db: PGlite;
   let before: Record<string, number>;
