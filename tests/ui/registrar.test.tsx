@@ -358,3 +358,17 @@ describe("shared transcript route", () => {
     expect(screen.getByRole("link", { name: "Visit the campus" })).toBeTruthy();
   });
 });
+
+describe("the council sits directly under the degree card", () => {
+  it("names the models and providers from the payload, before the transcript box", () => {
+    render(<RegistrarPanel data={campus} onClose={() => {}} />);
+    const region = screen.getByRole("region", { name: "Thesis Committee" });
+    expect(region.textContent).toContain("Four AI models from four providers, via the Netlify AI Gateway, vote on the degree");
+    expect(within(region).getAllByRole("article")).toHaveLength(4);
+    expect(region.textContent).toContain("deepseek/deepseek-v4-flash");
+    const degree = screen.getByRole("region", { name: "Degree" });
+    const box = screen.getByRole("textbox", { name: /request a transcript/i });
+    expect(degree.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(region.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

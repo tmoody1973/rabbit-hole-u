@@ -53,11 +53,12 @@ function Examiner({ seat }: { seat: CommitteeSeat }) {
   );
 }
 
-export function CommitteeCards({ seats }: { seats: CommitteeSeat[] }) {
+export function CommitteeCards({ seats, headline }: { seats: CommitteeSeat[]; headline?: string }) {
   if (seats.length === 0) return null;
   return (
     <section aria-label="Thesis Committee" className="grid gap-3">
       <h3 className="font-heading text-xl font-bold">Thesis Committee</h3>
+      {headline && <p className="text-sm font-semibold text-green">{headline}</p>}
       <div className="grid gap-3 sm:grid-cols-2">{seats.map((s) => <Examiner key={s.seat} seat={s} />)}</div>
       <p className="font-bold">{tallyLine(seats)}</p>
     </section>

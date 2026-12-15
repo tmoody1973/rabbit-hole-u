@@ -9,6 +9,15 @@ import { SEAL_ALT, SEAL_WEB } from "./seal";
 import { CommitteeCards } from "./TranscriptView";
 
 
+/** The headline counts the real seats and providers in the payload, never a fixed "four". */
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six"];
+const word = (n: number) => WORDS[n] ?? String(n);
+export const committeeHeadline = (seats: CampusPayload["committee"]) => {
+  const n = seats.length;
+  const p = new Set(seats.map((s) => s.provider)).size;
+  return `${word(n)[0].toUpperCase()}${word(n).slice(1)} AI models from ${word(p)} providers, via the Netlify AI Gateway, vote on the degree`;
+};
+
 /** Chip per building a course draws on, in the building's tint. */
 const CHIPS: { building: BuildingId; one: string; many: string; bg: string }[] = [
   { building: "library", one: "reading", many: "readings", bg: "#D6ECEE" },
@@ -75,6 +84,8 @@ export function RegistrarPanel({ data, onClose }: { data: CampusPayload; onClose
         {error && <p role="alert" className="rounded-xl border border-red/40 bg-red/10 px-3 py-2">{error}</p>}
       </section>
 
+      <CommitteeCards seats={data.committee} headline={committeeHeadline(data.committee)} />
+
       <form onSubmit={submit} className="flex gap-2">
         <input
           aria-label="Request a transcript"
@@ -114,7 +125,6 @@ export function RegistrarPanel({ data, onClose }: { data: CampusPayload; onClose
         })}
       </section>
 
-      <CommitteeCards seats={data.committee} />
       <GrowthStrip m={data.migrations} />
     </PanelShell>
   );
