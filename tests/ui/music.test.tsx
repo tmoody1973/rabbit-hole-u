@@ -170,12 +170,12 @@ describe("Countdown player (S4)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Play the countdown/ }));
     expect(screen.getByTestId("countdown-rank").textContent).toBe("10");
     expect(screen.getByText(/score 30/)).toBeTruthy(); // rank 10
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Skip/ }));
     expect(screen.getByTestId("countdown-rank").textContent).toBe("9");
     expect(screen.getByText(/score 29/)).toBeTruthy();
-    for (let i = 0; i < 8; i++) fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    for (let i = 0; i < 8; i++) fireEvent.click(screen.getByRole("button", { name: /^Skip/ }));
     expect(screen.getByTestId("countdown-rank").textContent).toBe("1");
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Skip/ }));
     expect(screen.getByText(/That was the countdown/)).toBeTruthy();
   });
   it("a countdown request from elsewhere starts it", () => {
@@ -190,9 +190,9 @@ describe("Countdown player (S4)", () => {
     expect(getAudio().ducks).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: /Play the countdown/ }));
     expect(getAudio().ducks).toContain("countdown");
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Skip/ }));
     expect(getAudio().ducks).toContain("countdown");
-    for (let i = 0; i < 9; i++) fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    for (let i = 0; i < 9; i++) fireEvent.click(screen.getByRole("button", { name: /^Skip/ }));
     expect(screen.getByText(/That was the countdown/)).toBeTruthy();
     expect(getAudio().ducks).toEqual([]);
   });
@@ -212,8 +212,8 @@ describe("Countdown player (S4)", () => {
   it("pause then resume", () => {
     render(<Countdown countdown={entries} byId={byId} deps={deps()} />);
     fireEvent.click(screen.getByRole("button", { name: /Play the countdown/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    expect(screen.getByRole("button", { name: "Resume" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Pause/ }));
+    expect(screen.getByRole("button", { name: /^Resume/ })).toBeTruthy();
   });
 });
 

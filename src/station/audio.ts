@@ -203,13 +203,27 @@ export async function duckDuring<T>(reason: DuckReason, fn: () => Promise<T>): P
 export type PreviewEnd = "ended" | "stopped" | "failed";
 let previewDone: ((why: PreviewEnd) => void) | null = null;
 let previewHeld = false;
+// Pauses we asked for. Browsers fire `pause` a task later, so by then a new preview may be playing and the stale
+// event would end it ("stopped"), which the countdown shows as a paused card. Our own pauses are not interruptions.
+let ownPauses = 0;
+const quietPause = (a: HTMLAudioElement | null): void => {
+  if (!a) return;
+  if (!a.paused) ownPauses++;
+  a.pause();
+};
+
+/** 0 to 1 through the preview that is playing now (0 when none or the length is unknown). */
+export function getPreviewProgress(): number {
+  if (!previewing || !pv || !Number.isFinite(pv.duration) || pv.duration <= 0) return 0;
+  return Math.min(1, Math.max(0, pv.currentTime / pv.duration));
+}
 
 /** `keepDuck` leaves the episode paused while one preview replaces another (no resume-then-pause blip). */
 function stopPreview(why: PreviewEnd = "stopped", keepDuck = false): void {
   if (!previewing) return;
   previewing = false;
   previewHeld = false;
-  pv?.pause();
+  quietPause(pv);
   const done = previewDone;
   previewDone = null;
   if (!keepDuck) unduck("preview");
@@ -221,6 +235,10 @@ function previewEl(): HTMLAudioElement {
   a.addEventListener("ended", () => stopPreview("ended"));
   a.addEventListener("error", () => stopPreview("ended"));
   a.addEventListener("pause", () => {
+    if (ownPauses > 0) {
+      ownPauses--;
+      return;
+    }
     // A natural end fires `pause` and then `ended`: leave it to the `ended` listener.
     if (!previewHeld && !a.ended) stopPreview();
   });
@@ -246,7 +264,7 @@ export function primePreview(): void {
   const a = previewEl();
   a.src = SILENCE;
   start(a);
-  a.pause();
+  quietPause(a);
 }
 
 /**
@@ -264,7 +282,7 @@ export function playPreviewThen(url: string, done: (why: PreviewEnd) => void) {
     },
     hold: () => {
       previewHeld = true;
-      pv?.pause();
+      quietPause(pv);
     },
     release: () => {
       previewHeld = false;
@@ -291,6 +309,7 @@ export function resetAudio(): void {
   previewing = false;
   previewDone = null;
   previewHeld = false;
+  ownPauses = 0;
   resumeAt = null;
   ducks.clear();
   snap = idle;

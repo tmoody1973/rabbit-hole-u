@@ -30,6 +30,8 @@ export interface CountdownState {
   pos: number;
   phase: Phase;
   paused: boolean;
+  /** Why the preview stopped on its own: "failed" the browser refused autoplay, "stopped" another sound took over. */
+  cutOff: "failed" | "stopped" | null;
   /** The current entry has no playable preview: a search link stands in. */
   searchUrl: string | null;
 }
@@ -39,7 +41,7 @@ export const NO_PREVIEW_MS = 5000;
 
 export function createCountdown(entries: Entry[], deps: CountdownDeps) {
   const order = [...entries].sort((a, b) => b.rank - a.rank);
-  let s: CountdownState = { pos: -1, phase: "idle", paused: false, searchUrl: null };
+  let s: CountdownState = { pos: -1, phase: "idle", paused: false, cutOff: null, searchUrl: null };
   const subs = new Set<(s: CountdownState) => void>();
   let cancelSpeech: (() => void) | null = null;
   let handle: PreviewHandle | null = null;
@@ -72,7 +74,7 @@ export function createCountdown(entries: Entry[], deps: CountdownDeps) {
         if (my !== token) return;
         handle = null;
         if (why === "ended") enter(pos + 1);
-        else set({ paused: true }); // cut off by a lecture or another preview: wait for the listener
+        else set({ paused: true, cutOff: why }); // refused or cut off by another sound: wait for the listener
       });
       if (!handle) return enter(pos + 1);
       if (s.paused) handle.hold();
@@ -80,9 +82,9 @@ export function createCountdown(entries: Entry[], deps: CountdownDeps) {
   };
   const enter = (pos: number) => {
     clear();
-    if (pos >= order.length) return set({ phase: "done", paused: false, searchUrl: null });
+    if (pos >= order.length) return set({ phase: "done", paused: false, cutOff: null, searchUrl: null });
     const my = token;
-    set({ pos, phase: "line", paused: false, searchUrl: null });
+    set({ pos, phase: "line", paused: false, cutOff: null, searchUrl: null });
     const line = order[pos]!.line;
     if (line) cancelSpeech = deps.speak(line, () => toPreview(pos, my));
     else toPreview(pos, my);
@@ -117,13 +119,14 @@ export function createCountdown(entries: Entry[], deps: CountdownDeps) {
     },
     resume() {
       if (!s.paused) return;
-      set({ paused: false });
+      set({ paused: false, cutOff: null });
       if (s.phase === "preview" && handle) handle.release();
-      else enter(s.pos); // a spoken line, or a preview that was cut off, starts over
+      else if (s.phase === "preview") toPreview(s.pos, token); // a cut-off preview replays without re-reading the line
+      else enter(s.pos); // a spoken line starts over
     },
     stop() {
       clear();
-      set({ phase: "idle", pos: -1, paused: false, searchUrl: null });
+      set({ phase: "idle", pos: -1, paused: false, cutOff: null, searchUrl: null });
     },
   };
 }

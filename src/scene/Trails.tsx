@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import type { BuildingId } from "../shared/types";
+import type { BuildingId, Item } from "../shared/types";
+import { PreviewButton } from "../station/PreviewButton";
 import type { CampusPayload } from "../shared/api";
 import { BUILDINGS, STEP_SCALE, type Step } from "./layout";
 import { roofHeight } from "./Building";
@@ -213,6 +214,20 @@ export function Trails({ plan, steps }: { plan: TrailPlan | null; steps: Record<
 
 // ---- bought -> on air (S9): the pairs, reachable from the map until the Station panel offers them ----
 
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/** Hear the track that aired: the stored 30-second preview when the data has one, else a lookup on press. */
+function PairListen({ track }: { track: Item }) {
+  const music = (track.meta.music ?? {}) as { preview_url?: unknown; apple_url?: unknown };
+  const artist = text(track.meta.artist);
+  const title = artist && track.title.startsWith(`${artist} - `) ? track.title.slice(artist.length + 3) : track.title;
+  return (
+    <div className="rounded-2xl border-2 border-ink bg-paper px-3 py-1.5">
+      <PreviewButton track={{ artist, title, previewUrl: text(music.preview_url) || null }} fullUrl={text(music.apple_url) || null} lazy />
+    </div>
+  );
+}
+
 /** Bottom-left chip: show a bought-then-aired pair as a Bookstore to Station trail, step to the next, or hide it. */
 export function PairChip({ pairs, inline = false }: { pairs: CampusPayload["pairs"] | undefined; inline?: boolean }) {
   const trail = useApp((s) => s.trail);
@@ -240,6 +255,7 @@ export function PairChip({ pairs, inline = false }: { pairs: CampusPayload["pair
           <button type="button" className={cls} onClick={() => setTrail(null)}>
             Hide trail
           </button>
+          <PairListen track={pairs[i].track} />
         </>
       )}
     </div>
