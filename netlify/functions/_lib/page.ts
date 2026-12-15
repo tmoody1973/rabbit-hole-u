@@ -98,9 +98,11 @@ const isHttp = (u: unknown): u is string => typeof u === "string" && /^https?:\/
  * Links on a page come from the stored items, never from the model: `url` and `fullUrl` are overwritten with the
  * item's own url (dropped if that is not http/https), and other link fields keep only http/https values.
  */
-export function fixUrls(node: Node, urls: Map<string, string>): Node {
-  if (Array.isArray(node)) return node.map((n) => fixUrls(n, urls));
-  if (isElement(node)) return { ...node, props: fixUrls(node.props, urls) };
+export type Media = Map<string, { previewUrl?: string; artworkUrl?: string }>;
+
+export function fixUrls(node: Node, urls: Map<string, string>, media: Media = new Map()): Node {
+  if (Array.isArray(node)) return node.map((n) => fixUrls(n, urls, media));
+  if (isElement(node)) return { ...node, props: fixUrls(node.props, urls, media) };
   if (!node || typeof node !== "object") return node;
   const id = typeof node.itemId === "string" ? node.itemId : null;
   const out: Record<string, Node> = {};
@@ -109,8 +111,10 @@ export function fixUrls(node: Node, urls: Map<string, string>): Node {
       const own = id ? urls.get(id) : undefined;
       if (isHttp(own)) out[k] = own;
     } else if (k === "previewUrl" || k === "artworkUrl") {
-      if (isHttp(v)) out[k] = v;
-    } else out[k] = fixUrls(v, urls);
+      // Like url: the model never supplies these. They come from the item's own meta, or are dropped.
+      const own = id ? media.get(id)?.[k] : undefined;
+      if (isHttp(own)) out[k] = own;
+    } else out[k] = fixUrls(v, urls, media);
   }
   return out;
 }

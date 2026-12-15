@@ -2,7 +2,7 @@ import { AUTHOR, type Call } from "./ctx";
 import { checkCitations } from "./citations";
 import { examine, dropBlocks, type Evidence } from "./examiner";
 import { gateProse } from "./gate";
-import { collectItemIds, dropAnswer, fixUrls, parsePage, serialize, type Node } from "./page";
+import { collectItemIds, dropAnswer, fixUrls, parsePage, serialize, type Media, type Node } from "./page";
 import type { Hit } from "./retrieve";
 import { specLibrary } from "../../../src/openui/spec";
 import type { BuildingId } from "../../../src/shared/types";
@@ -107,7 +107,11 @@ export async function composeChecked(question: string, hits: Hit[], call: Call):
   const root = parsePage(openui).root;
   if (!root) return null;
   const urls = new Map(hits.map((h) => [h.itemId, h.item.url]));
-  openui = serialize(fixUrls(exam.answerFails ? dropAnswer(root) : root, urls));
+  const media: Media = new Map(hits.map((h) => {
+    const m = (h.item.meta as { music?: { preview_url?: string; artwork_url?: string } }).music;
+    return [h.itemId, { previewUrl: m?.preview_url, artworkUrl: m?.artwork_url }];
+  }));
+  openui = serialize(fixUrls(exam.answerFails ? dropAnswer(root) : root, urls, media));
   return parsePage(openui).problems.length === 0 ? openui : null;
 }
 

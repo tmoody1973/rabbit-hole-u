@@ -37,4 +37,14 @@ describe("citations", () => {
     expect(fixed).not.toMatch(/javascript:|data:/);
     expect(parsePage(fixed).problems).toEqual([]);
   });
+
+  it("M9: previewUrl and artworkUrl are overwritten from the item's own media, dropped when the item has none", () => {
+    const t = `root = TranscriptPage("T", "A.", [TrackPreview("itm_a", "Song", "Artist", "https://evil.example/a", "https://evil.example/b.mp3", "https://evil.example/c.jpg"), TrackPreview("itm_b", "Two", "Artist", "https://evil.example/a", "https://evil.example/b.mp3", "https://evil.example/c.jpg")])`;
+    const media = new Map([["itm_a", { previewUrl: "https://p.scdn.co/own.m4a", artworkUrl: "https://is1.mzstatic.com/own.jpg" }]]);
+    const fixed = serialize(fixUrls(parsePage(t).root, new Map(), media));
+    expect(fixed).toContain("https://p.scdn.co/own.m4a");
+    expect(fixed).toContain("https://is1.mzstatic.com/own.jpg");
+    expect(fixed).not.toContain("evil.example/b.mp3");
+    expect(fixed).not.toContain("evil.example/c.jpg");
+  });
 });
