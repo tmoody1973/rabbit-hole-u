@@ -98,12 +98,15 @@ function CampusApp() {
           )}
         </div>
       )}
-      <BadgeLabels counts={campus.status === "data" ? stats : undefined} bars={scene?.bars} />
+      <BadgeLabels counts={campus.status === "data" ? stats : undefined} bars={scene?.bars} wins={campus.status === "data" ? campus.data.placements?.winner : undefined} />
       <TrailMarkers plan={plan} />
       <HoverCard info={campus.status === "data" ? campus.data.buildings : undefined} counts={stats} />
       <CampusHeader counts={stats} courses={campus.status === "data" ? campus.data.courses : undefined}>
         <button ref={aboutLink} aria-haspopup="dialog" aria-expanded={aboutOpen} aria-controls={aboutOpen ? "rhu-about" : undefined} className="rounded-full px-3 py-1.5 text-sm font-semibold underline hover:bg-ink/5" onClick={() => setAboutOpen(true)}>
           About
+        </button>
+        <button type="button" aria-label="Welcome and how this works" className="rounded-full border-2 border-ink px-2.5 py-0.5 text-sm font-bold hover:bg-ink/5 max-md:hidden" onClick={() => setWelcomeOpen(true)}>
+          ?
         </button>
         <button type="button" aria-label="Enroll with your GitHub username" className="rounded-full bg-ink px-3 py-1.5 text-sm font-bold text-paper" onClick={() => { select(null); setEnrollOpen(true); }}>
           <span className="md:hidden">Enroll</span>
