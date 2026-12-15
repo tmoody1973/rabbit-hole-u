@@ -55,7 +55,7 @@ export function EpisodePlayer({ item }: { item: Pick<Item, "title" | "url" | "me
   const playing = mine && a.playing;
   return (
     <article aria-label={item.title} className="grid gap-2 rounded-2xl border-2 border-ink bg-paper p-3">
-      <h3 className="font-heading text-base leading-snug font-bold">{item.title}</h3>
+      <h5 className="m-0 font-heading text-base leading-snug font-bold">{item.title}</h5>
       {typeof item.meta.show === "string" && (
         <p className="text-xs text-slate">
           {item.meta.show}

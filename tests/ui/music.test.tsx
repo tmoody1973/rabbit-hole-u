@@ -136,8 +136,19 @@ describe("Wrapped card (S10)", () => {
   it("prints the payload's numbers and nothing else", () => {
     const { container } = render(<WrappedCard wrapped={w as never} />);
     const t = container.textContent!;
-    for (const n of ["39", "1,101", "1,038", "770", "642", "396", "469", "76", "24"]) expect(t).toContain(n);
-    expect(t).toContain("62%"); // 642 of 1,038, computed
+    // each number sits against its own label, not just somewhere on the card
+    const tile = (label: string) => [...container.querySelectorAll("dt")].find((d) => d.textContent === label)!.nextElementSibling!.textContent;
+    expect(tile("shows aired")).toBe("39");
+    expect(tile("songs played")).toBe("1,101");
+    expect(tile("different tracks")).toBe("1,038");
+    expect(tile("artist billings")).toBe("770");
+    expect(t).toContain("62% had never been on the show: 642 tracks aired on Rhythm Lab for the first time, 396 came back from earlier years");
+    expect(t).toContain("469 came from regular new-music shows");
+    expect(t).toContain("24 so far, covering 76 tracks"); // releaseCount, releaseTracks
+    expect(t).toContain("Thundercat: Distracted");
+    const months = [...container.querySelectorAll('ul[aria-label="New music by month"] li')].map((li) => li.textContent);
+    expect(months[0]).toBe("49JAN");
+    expect(months[4]).toBe("95MAY");
     expect(screen.getByText("Thundercat led the year")).toBeTruthy();
     expect(t).toContain("Brainfeeder");
     expect(t).toContain("Jazz is Dead");
@@ -225,6 +236,6 @@ describe("Station panel music rooms", () => {
     const data = { buildings: { station: { count: 0, latest: null, items: [], firstMonth: null, byMonth: new Array(12).fill(0) } }, paLines: [], countdown: [], requests: { top: [], last5: [] } } as unknown as CampusPayload;
     render(<StationPanel data={data} onClose={() => {}} />);
     act(() => requestCountdown());
-    await waitFor(() => expect(screen.getByRole("region", { name: /Countdown/ })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("region", { name: /Year-end countdown/ })).toBeTruthy());
   });
 });

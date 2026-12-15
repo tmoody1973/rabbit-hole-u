@@ -24,14 +24,16 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const SHOW_ROWS = 8;
 
 type RoomId = "a" | "countdown" | "b" | "stacks" | "wall" | "log";
-const ROOMS: { id: RoomId; title: string; blurb: string }[] = [
-  { id: "a", title: "Studio A: the request line", blurb: "Ask the year anything" },
-  { id: "countdown", title: "Countdown", blurb: "The year-end top ten" },
-  { id: "b", title: "Studio B: made here", blurb: "Shows Tarik produced" },
-  { id: "stacks", title: "The stacks: in rotation", blurb: "Podcast episodes saved this year" },
-  { id: "wall", title: "The record wall", blurb: "The year in music, 30-second previews" },
-  { id: "log", title: "The program log", blurb: "Twelve monthly segments" },
+// Tiles, as on the Station board: Studio A (dark) and the year-end special (pink) lead, the rest follow.
+const ROOMS: { id: RoomId; name: string; eyebrow: string; title: string; blurb: string; tile: string; wide?: boolean }[] = [
+  { id: "a", name: "Studio A: the request line", eyebrow: "Studio A", title: "The request line", blurb: "Go on air and ask out loud", tile: "bg-ink text-paper border-ink" },
+  { id: "countdown", name: "Year-end countdown", eyebrow: "Year-end special", title: "Play the countdown", blurb: "Top ten of 2026, about two minutes", tile: "bg-[#FFE2D9] text-ink border-red" },
+  { id: "wall", name: "The record wall", eyebrow: "The record wall", title: "Your year in music", blurb: "Top songs with 30-second previews, the Rhythm Lab crate and Wrapped", tile: "bg-white text-ink border-[#D9CBAA]", wide: true },
+  { id: "b", name: "Studio B: made here", eyebrow: "Studio B: made here", title: "Shows Tarik produced", blurb: "This Bites and Rhythm Lab Radio", tile: "bg-white text-ink border-[#D9CBAA]" },
+  { id: "stacks", name: "The stacks: saved episodes", eyebrow: "The stacks: saved episodes", title: "In rotation", blurb: "Podcast episodes saved this year", tile: "bg-white text-ink border-[#D9CBAA]" },
+  { id: "log", name: "The program log", eyebrow: "The program log", title: "Twelve monthly segments", blurb: "What aired, month by month", tile: "bg-white text-ink border-[#D9CBAA]", wide: true },
 ];
+const SWATCHES = ["#2F7F86", "#6B5BB5", "#E0A12B", "#2E6B4F"];
 
 const OffAir = ({ why }: { why: string }) => (
   <p className="rounded-xl border-2 border-dashed border-slate/40 px-3 py-4 text-sm text-slate">
@@ -77,25 +79,37 @@ export function StationPanel({ data, onClose }: { data: CampusPayload; onClose: 
   };
   return (
     <PanelShell title="Radio station" eyebrow="WRHU" subtitle="Ask the year anything, or let it play" tone="brick" onClose={onClose}>
-      {ROOMS.map((r) => (
-        <div key={r.id} className="rounded-2xl border border-[#D9CBAA] bg-white">
-          <h3 className="m-0">
+      <div role="group" aria-label="Station rooms" className="grid grid-cols-2 gap-3">
+        {ROOMS.map((r) => {
+          const on = openRoom === r.id;
+          return (
             <button
+              key={r.id}
               type="button"
               id={`room-${r.id}`}
-              aria-expanded={openRoom === r.id}
-              onClick={() => setOpenRoom(openRoom === r.id ? null : r.id)}
-              className="flex min-h-14 w-full flex-col items-start justify-center px-4 text-left"
+              aria-expanded={on}
+              aria-controls={`room-body-${r.id}`}
+              onClick={() => setOpenRoom(on ? null : r.id)}
+              className={`grid min-h-24 content-start gap-1 rounded-2xl border-2 px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 ${r.tile} ${r.wide ? "col-span-2" : ""} ${on ? "ring-4 ring-gold" : ""}`}
             >
-              <span className="font-heading text-lg font-bold">{r.title}</span>
-              <span className="text-xs text-slate">{r.blurb}</span>
+              <span className="text-xs font-bold tracking-wide uppercase opacity-80">{r.eyebrow}</span>
+              <span className="font-heading text-lg leading-tight font-bold">{r.title}</span>
+              <span className="text-xs opacity-80">{r.blurb}</span>
+              {r.id === "wall" && (
+                <span aria-hidden="true" className="mt-1 flex gap-2">
+                  {SWATCHES.map((c) => (
+                    <span key={c} className="h-6 flex-1 rounded-md" style={{ background: c }} />
+                  ))}
+                </span>
+              )}
             </button>
-          </h3>
-          {openRoom === r.id && (
-            <div role="region" aria-labelledby={`room-${r.id}`} className="px-4 pb-4">
-              {body[r.id]}
-            </div>
-          )}
+          );
+        })}
+      </div>
+      {ROOMS.filter((r) => r.id === openRoom).map((r) => (
+        <div key={r.id} id={`room-body-${r.id}`} role="region" aria-label={r.name} className="mt-3 rounded-2xl border border-[#D9CBAA] bg-white p-4">
+          <h3 className="m-0 mb-3 font-heading text-lg font-bold">{r.name}</h3>
+          {body[r.id]}
         </div>
       ))}
     </PanelShell>
@@ -242,9 +256,11 @@ function Sub({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="rounded-xl border border-[#D9CBAA]">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="min-h-11 w-full px-3 text-left font-heading font-bold">
-        {title}
-      </button>
+      <h4 className="m-0">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="min-h-11 w-full px-3 text-left font-heading font-bold">
+          {title}
+        </button>
+      </h4>
       {open && <div className="px-3 pb-3">{children}</div>}
     </div>
   );

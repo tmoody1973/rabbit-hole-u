@@ -3,7 +3,7 @@ import type { Wrapped } from "../shared/types";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-const H = ({ children }: { children: string }) => <h4 className="m-0 mt-2 font-heading text-base font-bold">{children}</h4>;
+const H = ({ children }: { children: string }) => <h5 className="m-0 mt-2 font-heading text-base font-bold">{children}</h5>;
 const day = (d: string) => fmtDate(`${d}T00:00:00Z`);
 
 /**

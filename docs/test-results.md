@@ -83,3 +83,11 @@ Tried in headless Chrome with no Spotify login (the paprika3d harness), against 
 - The other 109 tracks render a "Find on Apple Music" search link, not a player (resolvePreview degrades: stored URL, then MusicKit lookup, then search link).
 - The music-token function returned a JWT-shaped token locally with the real env loaded (pass/fail only, no values printed). A live MusicKit catalog lookup in a browser was NOT run, so the share the lookup could recover is unmeasured.
 - Record wall: Apple Replay returned HTTP 400, so it uses Spotify long-term top tracks; previews come from a lookup on press or a search link.
+
+### Batch E follow-ups (audio lane)
+
+- S8 stays at 89.5% stored (929 of 1,038). The crate now offers a MusicKit lookup on the other 109 tracks (press "Find a preview"), so the chain can raise coverage, but that lookup has NOT been run live in a browser (no deploy preview yet), so the real lift is unmeasured. The music-token function was exercised locally with the real env (JWT-shaped token, pass only).
+- U9 starters: both returned results on the real ingest output via the repo's own retrieval over PGlite (`tests/starters-real.test.ts`, run with `RABBIT_NORM=<main checkout>/ingest/out/norm`; skipped when absent). "What did I learn about voice agents?" gave 40 passages from 21 items; "What shipped in October?" has a source cue (github_repo) and month 10 and gave 6 items. Rules-only classification, the worst case. The live `/api/ask` with the model on the deployed database was not run.
+- UNCHECKED (M4): what a signed-out visitor hears from the Spotify embed. It can only be checked in a real, headed browser at the deploy preview.
+- UNCHECKED: Mixcloud widget (M3 for Rhythm Lab Radio) in a real browser; the embed address was built from Mixcloud's documented widget format and not opened.
+- UNCHECKED: station panel tile layout and mini-player placement at 390, 900 and 1280 px; no screenshots were taken after the tile change.

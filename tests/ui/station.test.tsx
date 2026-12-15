@@ -76,14 +76,20 @@ describe("Station rooms (B6)", () => {
 
   it("lists the six rooms", () => {
     render(<StationPanel data={full} onClose={() => {}} />);
-    for (const n of [/Studio A/, /Countdown/, /Studio B/, /The stacks/, /record wall/i, /program log/i]) expect(screen.getByRole("button", { name: n })).toBeTruthy();
+    const tiles = within(screen.getByRole("group", { name: "Station rooms" })).getAllByRole("button");
+    expect(tiles).toHaveLength(6);
+    for (const n of [/Studio A/, /Year-end special/, /Studio B/, /The stacks/, /record wall/i, /program log/i]) expect(screen.getByRole("button", { name: n })).toBeTruthy();
+    // only the open room has a region; a tile says whether its room is open
+    expect(screen.getByRole("region", { name: /Studio A/ })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: /Studio B/ })).toBeNull();
+    expect(tiles.filter((t) => t.getAttribute("aria-expanded") === "true")).toHaveLength(1);
   });
 
   it("every room opens to content or an off the air label", () => {
     render(<StationPanel data={payload([], { countdown: [], paLines: [] })} onClose={() => {}} />);
-    for (const n of [/Countdown/, /Studio B/, /The stacks/, /record wall/i, /program log/i]) {
-      open(n);
-      expect(within(room(n)).getByText(/off the air/i)).toBeTruthy();
+    for (const [tile, name] of [[/Year-end special/, /Year-end countdown/], [/Studio B/, /Studio B/], [/The stacks/, /The stacks/], [/record wall/i, /record wall/i], [/program log/i, /program log/i]] as const) {
+      open(tile);
+      expect(within(room(name)).getByText(/off the air/i)).toBeTruthy();
     }
   });
 
@@ -128,8 +134,8 @@ describe("Station rooms (B6)", () => {
 
   it("the countdown room shows the player and its ten-entry order; its button starts it", () => {
     render(<StationPanel data={full} onClose={() => {}} />);
-    open(/Countdown/);
-    const c = room(/Countdown/);
+    open(/Year-end special/);
+    const c = room(/Year-end countdown/);
     expect(within(c).getAllByRole("listitem")).toHaveLength(10);
     fireEvent.click(within(c).getByRole("button", { name: /Play the countdown/ }));
     expect(within(c).getByTestId("countdown-rank").textContent).toBe("10");
@@ -137,10 +143,10 @@ describe("Station rooms (B6)", () => {
 
   it("a running countdown survives the panel re-rendering (byId is memoized)", () => {
     const { rerender } = render(<StationPanel data={full} onClose={() => {}} />);
-    open(/Countdown/);
-    fireEvent.click(within(room(/Countdown/)).getByRole("button", { name: /Play the countdown/ }));
+    open(/Year-end special/);
+    fireEvent.click(within(room(/Year-end countdown/)).getByRole("button", { name: /Play the countdown/ }));
     rerender(<StationPanel data={full} onClose={() => {}} />);
-    expect(within(room(/Countdown/)).getByTestId("countdown-rank").textContent).toBe("10");
+    expect(within(room(/Year-end countdown/)).getByTestId("countdown-rank").textContent).toBe("10");
   });
 });
 
