@@ -133,3 +133,15 @@ describe("EpisodePlayer + MiniPlayer", () => {
     expect(FakeAudio.all[0]!.currentTime).toBe(900);
   });
 });
+
+describe("episode failure text", () => {
+  it("the card shows the error and a Listen on link when the file will not play", () => {
+    render(<EpisodePlayer item={withAudio} />);
+    fireEvent.click(screen.getByRole("button", { name: "Play Frugal dining" }));
+    act(() => {
+      FakeAudio.all[0]!.dispatchEvent(new Event("error"));
+    });
+    expect(screen.getByRole("alert").textContent).toContain("This episode would not play.");
+    expect(screen.getByRole("link", { name: /Listen on PRX/ })).toBeTruthy();
+  });
+});

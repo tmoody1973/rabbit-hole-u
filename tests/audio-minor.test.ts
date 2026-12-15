@@ -110,3 +110,20 @@ describe("clock", () => {
     expect(ctl.clock(Infinity)).toBe("0:00");
   });
 });
+
+describe("error events", () => {
+  it("an episode error event stops it with a message", () => {
+    ctl.play(EP);
+    FakeAudio.all[0]!.dispatchEvent(new Event("error"));
+    expect(ctl.getAudio().error).toBe("This episode would not play.");
+    expect(ctl.getAudio().playing).toBe(false);
+  });
+  it("a preview that errors counts as ended, so a countdown moves on, and unducks", () => {
+    ctl.play(EP);
+    const done = vi.fn();
+    ctl.playPreviewThen("https://audio-ssl.itunes.apple.com/p.m4a", done);
+    FakeAudio.all[1]!.dispatchEvent(new Event("error"));
+    expect(done).toHaveBeenCalledWith("ended");
+    expect(ctl.getAudio().ducks).toEqual([]);
+  });
+});
