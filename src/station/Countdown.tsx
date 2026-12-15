@@ -2,21 +2,29 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { safeUrl } from "../openui/safeUrl";
 import type { CampusPayload } from "../shared/api";
 import type { Item } from "../shared/types";
-import { duck, playPreviewThen, unduck } from "./audio";
+import { duck, playPreviewThen, primePreview, unduck } from "./audio";
 import { createCountdown, type CountdownDeps, type CountdownState, type Entry } from "./countdownEngine";
 import { getCountdownRequest, useCountdownRequest } from "./countdownSignal";
 import { resolvePreview } from "./preview";
 
+// Held so Chrome cannot garbage-collect an utterance mid-speech and drop its onend.
+let speaking: SpeechSynthesisUtterance | null = null;
+
 /** The host's voice. A voice session (Task 27) can replace this; without one the browser's speech reads the stored line. */
-function browserSpeak(text: string, done: () => void): () => void {
+export function browserSpeak(text: string, done: () => void): () => void {
   const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
   if (!synth || typeof SpeechSynthesisUtterance === "undefined") {
     const t = setTimeout(done, 0);
     return () => clearTimeout(t);
   }
   const u = new SpeechSynthesisUtterance(text);
+  speaking = u;
   let finished = false;
+  // Some browsers never fire onend (iOS drops speech started outside a tap): never hang on "the host is reading".
+  const watchdog = setTimeout(() => end(), 4000 + text.length * 90);
   const end = () => {
+    clearTimeout(watchdog);
+    if (speaking === u) speaking = null;
     if (!finished) {
       finished = true;
       done();
@@ -27,6 +35,8 @@ function browserSpeak(text: string, done: () => void): () => void {
   synth.speak(u);
   return () => {
     finished = true;
+    clearTimeout(watchdog);
+    if (speaking === u) speaking = null;
     synth.cancel();
   };
 }
@@ -91,6 +101,7 @@ export function Countdown({ countdown, byId, deps = defaultDeps }: { countdown: 
   }, [running]);
 
   const start = () => {
+    primePreview(); // inside the tap, before any await: iOS only lets the preview element play later if it was unlocked here
     handled = getCountdownRequest();
     started.current = true;
     engine.start();
@@ -125,7 +136,12 @@ export function Countdown({ countdown, byId, deps = defaultDeps }: { countdown: 
           <p className="m-0 text-xs text-gold">score {score(entry.rank)} · {s.phase === "line" ? "the host is reading" : "Apple Music preview"}{s.paused ? " · paused" : ""}</p>
           {search && <a href={search} target="_blank" rel="noreferrer" className="text-xs underline">No preview for this one: find it on Apple Music</a>}
           <div className="flex gap-2">
-            <button type="button" className="min-h-11 rounded-full border-2 border-paper px-4 font-bold" onClick={() => (s.paused ? engine.resume() : engine.pause())}>
+            <button type="button" className="min-h-11 rounded-full border-2 border-paper px-4 font-bold" onClick={() => {
+                if (s.paused) {
+                  primePreview();
+                  engine.resume();
+                } else engine.pause();
+              }}>
               {s.paused ? "Resume" : "Pause"}
             </button>
             <button type="button" className="min-h-11 rounded-full border-2 border-paper px-4 font-bold" onClick={() => engine.skip()}>
