@@ -33,7 +33,8 @@ export async function startSpeechFallback(h: VoiceHandlers, session: Session = o
   rec.continuous = false;
   rec.interimResults = false;
   let busy = false;
-  let errors = 0; // consecutive non-fatal recognition errors
+  let errors = 0; // consecutive non-fatal recognition errors (three end the session)
+  let quiet = 0; // consecutive silences; they slow the restarts but never end the session
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const later = (fn: () => void, ms: number) => {
     const t = setTimeout(() => {
@@ -52,8 +53,16 @@ export async function startSpeechFallback(h: VoiceHandlers, session: Session = o
     }
   };
   // Restart after a pause that grows with each consecutive error, so a failing recognizer cannot spin.
-  const relisten = () => later(listen, errors ? Math.min(250 * 2 ** errors, 2_000) : 0);
+  const relisten = () => later(listen, errors + quiet ? Math.min(250 * 2 ** (errors + quiet), 2_000) : 0);
   let heal: ReturnType<typeof setTimeout> | undefined;
+  const armHeal = () => {
+    clearTimeout(heal);
+    heal = setTimeout(() => {
+      // Still speaking a long answer: not stuck, check again later.
+      if (window.speechSynthesis.speaking) armHeal();
+      else resume();
+    }, BUSY_MAX_MS);
+  };
   const resume = () => {
     clearTimeout(heal);
     busy = false;
@@ -64,10 +73,10 @@ export async function startSpeechFallback(h: VoiceHandlers, session: Session = o
     const text = ev.results[ev.resultIndex ?? 0]?.[0]?.transcript?.trim();
     if (!text) return;
     errors = 0;
+    quiet = 0;
     busy = true;
     // onend can fail to fire after speak() (a Chrome quirk); do not stay deaf forever.
-    clearTimeout(heal);
-    heal = setTimeout(resume, BUSY_MAX_MS);
+    armHeal();
     void lookup(h, text)
       .then((spoken) => {
         if (session.done) return;
@@ -75,6 +84,7 @@ export async function startSpeechFallback(h: VoiceHandlers, session: Session = o
         u.onend = resume;
         u.onerror = resume;
         window.speechSynthesis.speak(u);
+        armHeal();
       })
       .catch(resume);
   });
@@ -82,7 +92,11 @@ export async function startSpeechFallback(h: VoiceHandlers, session: Session = o
   rec.addEventListener("error", (e) => {
     const code = (e as unknown as { error?: string }).error;
     if (code === "not-allowed" || code === "service-not-allowed") return session.fail(MIC_DENIED);
-    if (code === "no-speech" || code === "aborted") return; // silence is normal
+    if (code === "aborted") return;
+    if (code === "no-speech") {
+      quiet++; // silence is normal
+      return;
+    }
     if (++errors >= MAX_ERRORS) session.fail("WRHU can't hear you. Type your question below.");
   });
   session.onCleanup(() => {

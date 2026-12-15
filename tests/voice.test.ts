@@ -204,13 +204,27 @@ describe("connecting, stopping and failing mid-call", () => {
     return () => grant();
   };
 
-  it("a mic prompt that outlasts 20 s is not a connect timeout", async () => {
+  it("a mic prompt that outlasts 20 s is not a connect timeout, but 45 s of no answer ends the session", async () => {
     vi.useFakeTimers();
     const grant = pendingMic();
     const h = handlers();
     const v = beginVoice(h);
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(44_000);
     expect(h.onState).not.toHaveBeenCalledWith("error", expect.anything());
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(h.onState).toHaveBeenLastCalledWith("error", "No answer from the mic prompt");
+    expect(getAudio().ducks).toEqual([]);
+    grant(); // the late Allow must not mint a token
+    await v.done;
+    expect(urls()).toEqual([]);
+    expect(micTrack.stop).toHaveBeenCalled();
+  });
+
+  it("granting the mic within 45 s starts the connect clock and reaches the token function", async () => {
+    vi.useFakeTimers();
+    const grant = pendingMic();
+    const v = beginVoice(handlers());
+    await vi.advanceTimersByTimeAsync(30_000);
     grant();
     await v.done;
     expect(urls().some((u) => u.includes("/api/voice-token"))).toBe(true);
@@ -309,6 +323,37 @@ describe("connecting, stopping and failing mid-call", () => {
     expect(dc.sent.filter((m) => m.type === "response.create")).toHaveLength(2);
   });
 
+  it("two calls queued behind one response send exactly one response.create each, never a duplicate after 3 s", async () => {
+    vi.useFakeTimers();
+    const { dc } = await live();
+    dc.emit({ type: "response.created" });
+    dc.emit(call("d1"));
+    dc.emit(call("d2"));
+    await vi.advanceTimersByTimeAsync(10);
+    dc.emit({ type: "response.done" });
+    const after = dc.sent.filter((m) => m.type === "response.create").length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(dc.sent.filter((m) => m.type === "response.create")).toHaveLength(after);
+    expect(after).toBe(1);
+  });
+
+  it("a late /api/ask answer after stop() is dropped: no page, no flight, no tower", async () => {
+    let release!: () => void;
+    const base = fetchMock.getMockImplementation() as (u: string, i?: RequestInit) => Promise<Response>;
+    const { s, dc } = await live();
+    fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+      String(url).includes("/api/ask") ? new Promise<Response>((res) => (release = () => res(json(ASK)))) : base(url, init));
+    dc.emit(call("l1"));
+    await flush();
+    s.stop();
+    release();
+    await flush();
+    expect(getState().page).toBeNull();
+    expect(getState().flight).toBeNull();
+    expect(getState().towerUntil).toBe(0);
+    expect(dc.sent).toEqual([]);
+  });
+
   it("a stalled /api/ask gets a spoken apology after 15 s and its late page is dropped", async () => {
     vi.useFakeTimers();
     let release!: () => void;
@@ -402,23 +447,44 @@ describe("speech fallback (S7)", () => {
     expect(getAudio().ducks).toEqual([]);
   });
 
-  it("restarts listening with a growing pause, and 'no-speech' does not count", async () => {
+  it("real no-speech errors restart listening after increasing pauses (500, 1000, 2000, capped) and never end the session", async () => {
     vi.useFakeTimers();
     route({ "/api/voice-token": () => json({ message: "Voice is not configured." }, 503) });
-    await startVoice(handlers());
-    FakeRec.last.dispatchEvent(Object.assign(new Event("error"), { error: "network" }));
-    FakeRec.last.dispatchEvent(new Event("end"));
-    expect(FakeRec.last.started).toBe(1);
-    vi.advanceTimersByTime(500);
-    expect(FakeRec.last.started).toBe(2);
+    const h = handlers();
+    await startVoice(h);
+    const rec = FakeRec.last;
+    let started = rec.started;
+    for (const delay of [500, 1000, 2000, 2000, 2000]) {
+      rec.dispatchEvent(Object.assign(new Event("error"), { error: "no-speech" }));
+      rec.dispatchEvent(new Event("end"));
+      vi.advanceTimersByTime(delay - 1);
+      expect(rec.started).toBe(started);
+      vi.advanceTimersByTime(1);
+      expect(rec.started).toBe(++started);
+    }
+    expect(h.onState).toHaveBeenLastCalledWith("live");
   });
 
   it("recovers when speech synthesis never reports its end", async () => {
     vi.useFakeTimers();
-    (window as any).speechSynthesis.speak = vi.fn(); // onend never fires
+    (window as any).speechSynthesis.speak = vi.fn(); // onend never fires, and it is not speaking
     route({ "/api/voice-token": () => json({ message: "Voice is not configured." }, 503) });
     await startVoice(handlers());
     FakeRec.last.say("hello");
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(FakeRec.last.started).toBeGreaterThan(1);
+  });
+
+  it("does not reopen the mic after 30 s while the answer is still being spoken", async () => {
+    vi.useFakeTimers();
+    (window as any).speechSynthesis.speak = vi.fn();
+    (window as any).speechSynthesis.speaking = true;
+    route({ "/api/voice-token": () => json({ message: "Voice is not configured." }, 503) });
+    await startVoice(handlers());
+    FakeRec.last.say("hello");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakeRec.last.started).toBe(1);
+    (window as any).speechSynthesis.speaking = false;
     await vi.advanceTimersByTimeAsync(31_000);
     expect(FakeRec.last.started).toBeGreaterThan(1);
   });

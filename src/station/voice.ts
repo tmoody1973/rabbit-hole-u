@@ -102,6 +102,7 @@ async function connect(h: VoiceHandlers, s: Session, mic: MediaStream, releaseMi
   };
   const requestResponse = () => {
     if (!responding) return createResponse();
+    clearTimeout(waitTimer);
     pending = true; // wait for response.done, but never for long
     waitTimer = setTimeout(createResponse, RESPONSE_WAIT_MS);
   };
@@ -131,7 +132,7 @@ async function connect(h: VoiceHandlers, s: Session, mic: MediaStream, releaseMi
     } catch {
       /* fall through to the apology below */
     }
-    const output = question ? await lookup(h, question) : "I didn't catch the question.";
+    const output = question ? await lookup(h, question, s) : "I didn't catch the question.";
     if (s.done) return;
     if (send({ type: "conversation.item.create", item: { type: "function_call_output", call_id: ev.call_id, output } })) requestResponse();
   }

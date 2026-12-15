@@ -17,6 +17,7 @@ export const MIC_DENIED = "WRHU can't hear you. Allow the microphone or type bel
 export const TYPE_BELOW = "Voice isn't available in this browser. Type your question below.";
 export const TIME_UP = "That's the end of this session. Press ON AIR to start another.";
 const CONNECT_MS = 20_000;
+const MIC_PROMPT_MS = 45_000;
 const TOWER_MS = 8_000;
 const ASK_MS = 15_000;
 const ASK_SLOW = "The registrar is taking too long. Try again in a moment.";
@@ -29,7 +30,7 @@ export interface Session extends VoiceSession {
   onCleanup(fn: () => void): void;
   /** Cancels in-flight fetches when the session ends. */
   readonly signal: AbortSignal;
-  /** Starts the connect timeout; call once the microphone is granted so a slow permission prompt cannot trip it. */
+  /** Starts the 20 s connect timeout; call once the microphone is granted (the prompt itself has a separate 45 s limit). */
   armConnect(): void;
   live(): void;
   fail(message: string): void;
@@ -70,6 +71,8 @@ export function openSession(h: VoiceHandlers): Session {
   duck("voice");
   window.addEventListener("pagehide", hide);
   h.onState("connecting");
+  // The microphone prompt can sit open for a while; give up on it eventually. armConnect() replaces this timer.
+  timer = setTimeout(() => finish("error", "No answer from the mic prompt"), MIC_PROMPT_MS);
 
   return {
     signal: abort.signal,
@@ -98,11 +101,12 @@ export function openSession(h: VoiceHandlers): Session {
 }
 
 /** S2, S3: the same /api/ask a typed question uses; shows the page, lights the tower, flies to its building. Returns the sentence to speak. */
-export async function lookup(h: VoiceHandlers, question: string): Promise<string> {
+export async function lookup(h: VoiceHandlers, question: string, s?: { readonly done: boolean }): Promise<string> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const slow = new Promise<"slow">((res) => (timer = setTimeout(() => res("slow"), ASK_MS)));
   const r = await Promise.race([ask(getCampusId(), question.slice(0, 500)), slow]);
   clearTimeout(timer);
+  if (s?.done) return ""; // the session ended while asking: no page, flight or tower light
   if (r === "slow") return ASK_SLOW; // a late answer is dropped, not shown
   if ("error" in r) return r.error;
   showPage(r.data);
