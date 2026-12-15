@@ -103,6 +103,12 @@ describe("Trophy case (B4, U10)", () => {
     expect(trophyStats(campus)).toEqual({ entries: 6, wins: 3, placed: 2 });
   });
 
+  it("shows no placed tile at all when the server omits placements, even if prizes say finalist", () => {
+    const bare = { ...campus, placements: undefined };
+    render(<TrophyPanel data={bare} onClose={() => {}} />);
+    expect(screen.queryByRole("button", { name: /finalist/ })).toBeNull();
+  });
+
   it("hides the finalist tile when the server reports none (owner data: finalist 0)", () => {
     render(<TrophyPanel data={{ ...campus, placements: { winner: 3, finalist: 0, honorable: 0 } }} onClose={() => {}} />);
     expect(screen.getAllByRole("button")).toHaveLength(3); // two tiles plus Close
@@ -238,8 +244,10 @@ describe("Transcript (N1, N2, N6, K5)", () => {
   it("colophon states only what is true about keys", () => {
     view();
     const t = screen.getByRole("region", { name: "Colophon" }).textContent ?? "";
-    expect(t).toMatch(/Every model call went through Netlify AI Gateway/);
-    expect(t).toMatch(/realtime key/);
+    expect(t).toMatch(/Model calls go through Netlify AI Gateway/);
+    expect(t).toMatch(/live voice session connects directly to OpenAI with a short-lived key minted by the server/);
+    expect(t).toMatch(/No API keys in this codebase/);
+    expect(t).not.toMatch(/Every model call/); // the voice is a model call that skips the gateway
     expect(t).toMatch(/developer token/);
     expect(t).not.toMatch(/All of it went through/);
   });

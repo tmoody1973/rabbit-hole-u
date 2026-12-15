@@ -4,10 +4,11 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookstorePanel } from "../../src/panels/BookstorePanel";
-import { MERCH, QUICK_STORE_URL, isOutsideUS } from "../../src/panels/merch";
+import { MERCH, PRICES_CONFIRMED, QUICK_STORE_URL, isOutsideUS, priceLabel } from "../../src/panels/merch";
+import { ViewSwitcher } from "../../src/panels/ViewSwitcher";
 import { BuildingPanel } from "../../src/panels/registry";
 import { PRINTED, printFor } from "../../src/scene/outfit";
-import { getState, resetOutfit, resetStore, select, setView } from "../../src/state/store";
+import { getState, resetOutfit, resetStore, select } from "../../src/state/store";
 
 beforeEach(() => {
   vi.stubGlobal("innerWidth", 1280);
@@ -35,9 +36,21 @@ describe("K2: the shelf", () => {
     for (const [i, m] of MERCH.entries()) {
       const card = within(cards[i]!);
       expect(card.getByRole("heading", { name: m.name })).toBeTruthy();
-      expect(card.getByText(`$${m.priceUsd}`)).toBeTruthy();
+      expect(card.getByText(priceLabel(m))).toBeTruthy();
       expect(card.getByRole("img").getAttribute("src")).toBe(m.photo);
     }
+  });
+  it("prices are guesses until the owner confirms them: no dollar figure is shown", () => {
+    expect(PRICES_CONFIRMED).toBe(false);
+    render(<BookstorePanel onClose={() => {}} />);
+    for (const card of screen.getAllByRole("article")) {
+      expect(within(card).getByText("See price in the store")).toBeTruthy();
+      expect(card.textContent).not.toMatch(/[$]\d/);
+    }
+  });
+  it("priceLabel shows the number only once prices are confirmed", () => {
+    expect(priceLabel(MERCH[0]!, true)).toBe("$48");
+    expect(priceLabel(MERCH[0]!, false)).toBe("See price in the store");
   });
   it("every photo file exists and is under 80 KB", () => {
     for (const m of MERCH) {
@@ -53,16 +66,16 @@ describe("K2: the shelf", () => {
 });
 
 describe("K4: Buy is an outbound link and nothing else", () => {
-  it("each Buy is an <a> to the Quick Store in a new tab, noopener", () => {
+  it("each Buy's rendered href is the store address, in a new tab with noopener noreferrer", () => {
     render(<BookstorePanel onClose={() => {}} />);
-    const buys = screen.getAllByRole("link", { name: /^Buy / });
-    expect(buys).toHaveLength(7);
-    for (const [i, a] of buys.entries()) {
+    expect(screen.getAllByRole("link", { name: /^Buy / })).toHaveLength(7);
+    for (const m of MERCH) {
+      const a = screen.getByRole("link", { name: `Buy ${m.name}` });
       expect(a.tagName).toBe("A");
-      expect(a.getAttribute("href")).toBe(MERCH[i]!.storeUrl);
+      // The literal address, not MERCH[i].storeUrl: a wrong or empty constant must fail here.
+      expect(a.getAttribute("href")).toBe("https://rabbitholeuniversity.printful.me/");
       expect(a.getAttribute("target")).toBe("_blank");
-      expect(a.getAttribute("rel")).toMatch(/noopener/);
-      expect(a.getAttribute("rel")).toMatch(/noreferrer/);
+      expect(a.getAttribute("rel")).toBe("noopener noreferrer");
     }
   });
   it("src/ and netlify/ hold no checkout, payment or Printful API code", () => {
@@ -103,11 +116,12 @@ describe("K3: Try it on Tabs", () => {
     expect(screen.getAllByRole("button", { name: /Try it on/ })).toHaveLength(5);
     expect(MERCH.filter((m) => m.wearable).map((m) => m.id)).toEqual(["crewneck", "hoodie", "tee", "cap", "tote"]);
   });
-  it("sets the store outfit at once and survives a view change until reset", () => {
-    render(<BookstorePanel onClose={() => {}} />);
+  it("sets the store outfit at once and keeps it through real view-switcher presses until reset", () => {
+    render(<><BookstorePanel onClose={() => {}} /><ViewSwitcher /></>);
     tryOn("Cap");
     expect(getState().outfit).toBe("cap");
-    for (const v of ["walk", "first", "orbit"] as const) act(() => setView(v));
+    for (const name of [/Walk with Tabs/, /First person/, /Orbit/]) fireEvent.click(screen.getByRole("radio", { name }));
+    expect(getState().view).toBe("orbit");
     expect(getState().outfit).toBe("cap");
     fireEvent.click(screen.getByRole("button", { name: /Reset Tabs/ }));
     expect(getState().outfit).toBeNull();

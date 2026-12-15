@@ -4,7 +4,8 @@ import type { MerchId, SweaterColor } from "../state/store";
  * OWNER TODO LIST (Tarik): the store address is real; the items below are still placeholders until you supply the rest.
  *   1. storeUrl on each item: every Buy link points at the Quick Store root (QUICK_STORE_URL) because the store
  *      lists one item so far. Set a per-product page URL on each item as it goes live.
- *   2. priceUsd on each item: the prices are guesses, set to what you charge in the Quick Store.
+ *   2. priceUsd on each item: the prices are guesses; set them to what you charge in the Quick Store, then set
+ *      PRICES_CONFIRMED = true (until then no number is shown).
  *   3. photo on each item: public/merch/*.jpg are the real Printful mockups (front shots, 800 px, under 80 KB).
  *      TODO: cap.jpg is the final head-only art, but Printful's embroidery thread palette renders the teal as royal blue;
  *      accepted unless Tarik picks a thread colour (the cap may also be regenerated slightly larger).
@@ -12,6 +13,11 @@ import type { MerchId, SweaterColor } from "../state/store";
  * The app sells nothing: Buy is an outbound link to the store, and the shop holds no order or money code.
  */
 export const QUICK_STORE_URL = "https://rabbitholeuniversity.printful.me/";
+
+/** Flip to true once the prices in MERCH match the Quick Store. Until then the cards say "See price in the store". */
+export const PRICES_CONFIRMED = false;
+export const priceLabel = (m: Pick<MerchItem, "priceUsd">, confirmed = PRICES_CONFIRMED): string =>
+  confirmed ? `$${m.priceUsd}` : "See price in the store";
 
 export interface MerchItem {
   id: MerchId;

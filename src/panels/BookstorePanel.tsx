@@ -1,4 +1,5 @@
-import { COLOR_HEX, MERCH, deviceTimeZone, isOutsideUS, type MerchItem } from "./merch";
+import { COLOR_HEX, MERCH, deviceTimeZone, isOutsideUS, priceLabel, type MerchItem } from "./merch";
+import { safeUrl } from "../openui/safeUrl";
 import { K7_LINE } from "./AboutPanel";
 import { PanelShell } from "./PanelShell";
 import { resetOutfit, setOutfit, setOutfitColor, useApp, type SweaterColor } from "../state/store";
@@ -41,7 +42,7 @@ function Card({ item }: { item: MerchItem }) {
       <img src={item.photo} alt={item.name} width={240} height={240} loading="lazy" className="aspect-square w-full rounded-lg bg-[#EFE4CF] object-contain" />
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="font-heading text-lg font-bold">{item.name}</h3>
-        <span className="font-semibold">${item.priceUsd}</span>
+        <span className="text-right font-semibold">{priceLabel(item)}</span>
       </div>
       {item.wearable && on && item.colors && (
         <div role="radiogroup" aria-label="Sweater colour" className="flex gap-2">
@@ -67,7 +68,7 @@ function Card({ item }: { item: MerchItem }) {
           </button>
         )}
         <a
-          href={item.storeUrl}
+          href={safeUrl(item.storeUrl)}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`Buy ${item.name}`}

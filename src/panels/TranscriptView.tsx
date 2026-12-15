@@ -71,8 +71,8 @@ function Colophon({ data }: { data: CampusPayload["colophon"] }) {
       <h3 className="font-heading text-base font-bold text-ink">Colophon</h3>
       <p>
         Building this campus cost ${data.costUsd.toFixed(2)} across {n(data.providers, "provider", "providers")} and {n(data.calls, "gateway call", "gateway calls")}.
-        Every model call went through Netlify AI Gateway. The voice runs on its own realtime key and Apple Music previews on a
-        developer token. No API keys in this codebase.
+        Model calls go through Netlify AI Gateway. The live voice session connects directly to OpenAI with a short-lived key
+        minted by the server, and Apple Music previews use a developer token. No API keys in this codebase.
       </p>
     </section>
   );
