@@ -1,16 +1,16 @@
 import type { MerchId, SweaterColor } from "../state/store";
 
 /*
- * OWNER TODO LIST (Tarik): everything below is a placeholder until you supply the real values.
- *   1. QUICK_STORE_URL: your Printful Quick Store address. Every Buy link points at it. Per-product page URLs
- *      (one `storeUrl` per item) replace it once the store lists each product.
+ * OWNER TODO LIST (Tarik): the store address is real; the items below are still placeholders until you supply the rest.
+ *   1. storeUrl on each item: every Buy link points at the Quick Store root (QUICK_STORE_URL) because the store
+ *      lists one item so far. Set a per-product page URL on each item as it goes live.
  *   2. priceUsd on each item: the prices are guesses, set to what you charge in the Quick Store.
  *   3. photo on each item: public/merch/*.png are flat renders drawn from the design concepts, not Printful
  *      mockups. Drop the real mockups into public/merch/ (same file names, each under 80 KB) or change `photo`.
- *   4. Then un-skip the test "merch has no placeholder urls" in tests/ui/bookstore.test.tsx.
+ *   4. Then un-skip the test "merch has per-product urls and confirmed prices" in tests/ui/bookstore.test.tsx.
  * The app sells nothing: Buy is an outbound link to the store, and the shop holds no order or money code.
  */
-export const QUICK_STORE_URL = "https://REPLACE-ME.printful.me";
+export const QUICK_STORE_URL = "https://rabbitholeuniversity.printful.me/";
 
 export interface MerchItem {
   id: MerchId;

@@ -167,11 +167,11 @@ describe("K6: one column on a phone", () => {
 });
 
 describe("placeholders the owner must replace", () => {
-  it("QUICK_STORE_URL is still the placeholder", () => {
-    expect(QUICK_STORE_URL).toMatch(/REPLACE-ME/);
+  it("QUICK_STORE_URL is the real Quick Store", () => {
+    expect(QUICK_STORE_URL).toBe("https://rabbitholeuniversity.printful.me/");
   });
-  // TODO(owner): remove .skip once Tarik's real Quick Store URLs and prices are in src/panels/merch.ts.
-  it.skip("merch has no placeholder urls (OWNER TODO: real Quick Store URLs, prices and product photos not supplied yet)", () => {
-    for (const m of MERCH) expect(m.storeUrl, m.id).not.toMatch(/REPLACE-ME/);
+  // TODO(owner): remove .skip once each item has its own product URL, a confirmed price and a Printful mockup photo.
+  it.skip("merch has per-product urls and confirmed prices (OWNER TODO: only the store root exists so far)", () => {
+    for (const m of MERCH) expect(m.storeUrl, m.id).not.toBe(QUICK_STORE_URL);
   });
 });
