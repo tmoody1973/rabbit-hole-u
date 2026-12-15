@@ -47,7 +47,7 @@ async function saveReceipts(db: Db, campusId: string, pageId: string | null, rec
 }
 
 export async function ask(raw: unknown, deps: AskDeps): Promise<AskResult> {
-  const body = raw && typeof raw === "object" && (raw as any).kind === "transcript" && (raw as any).question === undefined ? { ...raw, question: "Issue transcript" } : raw;
+  const body = raw && typeof raw === "object" && (raw as any).kind === "transcript" ? { ...raw, question: "Issue transcript" } : raw; // a transcript has no question
   const parsed = Input.safeParse(body);
   if (!parsed.success) return { status: 400, body: { message: "Ask a question between 1 and 500 characters." } };
   const { campusId, question, scope, kind: pageKind } = parsed.data;

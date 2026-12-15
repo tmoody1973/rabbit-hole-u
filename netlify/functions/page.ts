@@ -10,12 +10,14 @@ export type PageBody = PageResponse & { campusId: string; campusName: string };
 export type PageResult = { status: 200; body: PageBody } | { status: 404 | 500; body: { message: string } };
 
 export async function page(id: string, { db }: { db: Db }): Promise<PageResult> {
-  const { rows } = id ? await db.query("select p.id, p.kind, p.question, p.openui, p.campus_id, c.username from pages p left join campuses c on c.id = p.campus_id where p.id = $1", [id]) : { rows: [] };
+  const { rows } = id ? await db.query("select p.id, p.kind, p.question, p.openui, p.campus_id, c.id cid, c.status, coalesce(c.expires_at < now(), false) dead, c.username from pages p left join campuses c on c.id = p.campus_id where p.id = $1", [id]) : { rows: [] };
   if (!rows[0]) return { status: 404, body: { message: "That one isn't on file." } };
   const receipts = (await db.query("select * from receipts where page_id = $1 order by id", [id])).rows.map(toReceipt);
   const r = rows[0];
   const campusId: string = r.campus_id ?? "owner";
-  const campusName = campusId === "owner" ? OWNER_NAME : r.username ?? campusId;
+  // A visitor page outlives nothing: a deleted, expired or dead campus takes its pages with it.
+  if (campusId !== "owner" && (!r.cid || r.status === "expired" || r.dead)) return { status: 404, body: { message: "That one isn't on file." } };
+  const campusName = campusId === "owner" ? OWNER_NAME : r.username;
   return { status: 200, body: { id: r.id, kind: r.kind, question: r.question, openui: r.openui, receipts, campusId, campusName } };
 }
 

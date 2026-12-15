@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { checkCitations } from "./citations";
 import { CitationRejected } from "./compose";
 import type { Db } from "./ctx";
-import { parsePage, serialize } from "./page";
+import { fixUrls, parsePage, serialize } from "./page";
 
 export interface TranscriptPageRow { pageId: string; openui: string; spoken: string; fromStacks: boolean }
 
@@ -47,7 +47,8 @@ export async function composeTranscript(db: Db, campusId: string): Promise<{ ope
   const template = `${items.rows.length} items earned ${credits} credits across ${cards.length} courses.`;
   const answer = text("transcript") ?? text("degree", "citation") ?? template;
   const root = el("TranscriptPage", { title: text("degree", "title") ?? "Official transcript", answer, blocks: [...cards, ...wins] });
-  const openui = serialize(root);
+  // Links come from the stored items and must be http(s); anything else is dropped, as on every composed page.
+  const openui = serialize(fixUrls(root, new Map(items.rows.map((i) => [i.id, i.url]))));
 
   // The same checks every composed page passes: it parses against the library and cites only this campus's items.
   const { problems } = parsePage(openui);
@@ -57,15 +58,34 @@ export async function composeTranscript(db: Db, campusId: string): Promise<{ ope
   return { openui, spoken: answer, cited: [...new Set([...cards, ...wins].map((b) => b.props.itemId as string))] };
 }
 
-/** The campus's stored transcript page, composed and stored on first use. */
+/** What the stored page was built from; when it changes the page is rebuilt. */
+async function signature(db: Db, campusId: string) {
+  const { rows } = await db.query(
+    `select (select count(*)::int from items where campus_id = $1) items, (select count(*)::int from courses where campus_id = $1) courses,
+            (select count(*)::int from prose where campus_id = $1 and kind in ('degree','transcript')) prose`, [campusId]);
+  return rows[0] as { items: number; courses: number; prose: number };
+}
+const same = (a: any, b: any) => a && b && a.items === b.items && a.courses === b.courses && a.prose === b.prose;
+const spokenOf = (openui: string) => parsePage(openui).root?.props.answer ?? "";
+
+/** The campus's stored transcript page: composed on first use, rebuilt in place (same id, so shared links hold) when its data changed. */
 export async function issueTranscript(db: Db, campusId: string): Promise<TranscriptPageRow> {
-  const { rows } = await db.query("select id, openui, question from pages where campus_id = $1 and kind = 'transcript' order by created_at desc limit 1", [campusId]);
-  if (rows[0]) return { pageId: rows[0].id, openui: rows[0].openui, spoken: parsePage(rows[0].openui).root?.props.answer ?? "", fromStacks: true };
+  const find = async () => (await db.query("select id, openui, meta from pages where campus_id = $1 and kind = 'transcript' limit 1", [campusId])).rows[0];
+  const sig = await signature(db, campusId);
+  const have = await find();
+  if (have && same(have.meta, sig)) return { pageId: have.id, openui: have.openui, spoken: spokenOf(have.openui), fromStacks: true };
   const t = await composeTranscript(db, campusId);
+  if (have) {
+    await db.query("update pages set openui = $2, cited_item_ids = $3, meta = $4, created_at = now() where id = $1", [have.id, t.openui, t.cited, JSON.stringify(sig)]);
+    return { pageId: have.id, openui: t.openui, spoken: t.spoken, fromStacks: false };
+  }
   const pageId = `pg_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
-  await db.query(
-    "insert into pages (id, campus_id, kind, question, normalized, openui, cited_item_ids) values ($1,$2,'transcript','Issue transcript',null,$3,$4)",
-    [pageId, campusId, t.openui, t.cited],
+  const { rows } = await db.query(
+    `insert into pages (id, campus_id, kind, question, normalized, openui, cited_item_ids, meta) values ($1,$2,'transcript','Issue transcript',null,$3,$4,$5)
+     on conflict (campus_id) where kind = 'transcript' do nothing returning id`,
+    [pageId, campusId, t.openui, t.cited, JSON.stringify(sig)],
   );
-  return { pageId, openui: t.openui, spoken: t.spoken, fromStacks: false };
+  if (rows[0]) return { pageId, openui: t.openui, spoken: t.spoken, fromStacks: false };
+  const won = await find(); // another request stored it first: serve its page so every caller gets one id
+  return { pageId: won.id, openui: won.openui, spoken: spokenOf(won.openui), fromStacks: true };
 }

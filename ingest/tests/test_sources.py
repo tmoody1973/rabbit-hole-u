@@ -295,3 +295,10 @@ def test_podcast_feed_parse_filters_to_2026_and_strips_html():
 def test_podcast_rejects_feed_with_wrong_author():
     with pytest.raises(ValueError):
         podcasts.check_author("Someone Else", "This Bites")
+
+
+@pytest.mark.parametrize("enc", ["", '<enclosure url="http://dts.podtrac.com/a.mp3" type="audio/mpeg"/>', '<enclosure url="  " type="audio/mpeg"/>', "<enclosure/>"])
+def test_podcast_audio_url_is_none_without_an_https_enclosure(enc):
+    feed = FEED.replace('<enclosure url="https://dts.podtrac.com/redirect.mp3/x/a.mp3" type="audio/mpeg" length="1"/>', enc)
+    _, items = podcasts.parse_feed(feed, "this_bites", "This Bites")
+    assert items[0]["meta"]["audio_url"] is None

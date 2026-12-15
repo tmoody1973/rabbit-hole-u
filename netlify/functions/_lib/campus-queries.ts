@@ -109,10 +109,10 @@ function parseAudible(text: string | undefined): AudibleStats | undefined {
 }
 
 /** A committee seat plus its gateway receipt (numbers only); the key is left out when the seat has none. */
-export type SeatReceipt = { provider: string; model: string; tokensIn: number; tokensOut: number; costUsd: number };
+export type SeatReceipt = { provider: string; model: string; tokensIn: number; tokensOut: number; costUsd?: number };
 const seatOf = (r: Rows[number]) => ({
   seat: r.seat, provider: r.provider, model: r.model, report: r.report, vote: r.vote,
-  ...(r.rm ? { receipt: { provider: r.rp, model: r.rm, tokensIn: r.tokens_in, tokensOut: r.tokens_out, costUsd: Number(r.cost_usd) } satisfies SeatReceipt } : {}),
+  ...(r.rm ? { receipt: { provider: r.rp, model: r.rm, tokensIn: r.tokens_in, tokensOut: r.tokens_out, ...(r.cost_usd == null ? {} : { costUsd: Number(r.cost_usd) }) } satisfies SeatReceipt } : {}),
 });
 
 export type Placements = { winner: number; finalist: number; honorable: number };
@@ -122,8 +122,8 @@ export function placementsOf(items: Pick<Item, "source" | "meta">[]): Placements
   const out = { winner: 0, finalist: 0, honorable: 0 };
   for (const i of items) {
     if (i.source !== "devpost") continue;
-    const prizes = Array.isArray(i.meta.prizes) ? (i.meta.prizes as unknown[]).map(String) : [];
-    const other = (p: string) => !/finalist|honorable/i.test(p);
+    const prizes = Array.isArray(i.meta.prizes) ? (i.meta.prizes as unknown[]).filter((p): p is string => typeof p === "string" && p.trim() !== "") : [];
+    const other = (p: string) => !/finalist|hono(?:u)?rable/i.test(p);
     if (prizes.some(other)) out.winner++;
     else if (prizes.some((p) => /finalist/i.test(p))) out.finalist++;
     else if (prizes.length) out.honorable++;
@@ -211,7 +211,7 @@ export async function loadCampus(db: Db, id: string): Promise<(CampusPayload & {
     placements: placementsOf(items),
     committee: seats.map(seatOf) as CommitteeSeat[],
     degree: deg("title") && deg("citation") ? { title: deg("title")!, citation: deg("citation")! } : null,
-    requests: { top: top.map((t) => ({ question: t.question, n: t.n })), last5: last5.map((r) => ({ question: r.question, at: iso(r.created_at) })) },
+    requests: { top: top.map((t) => ({ question: t.question, n: t.n })), last5: id === "owner" ? last5.map((r) => ({ question: r.question, at: iso(r.created_at) })) : [] },
     ...(audible ? { audible } : {}),
     status,
   };
