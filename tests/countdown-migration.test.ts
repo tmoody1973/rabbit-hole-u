@@ -83,7 +83,7 @@ describe.skipIf(!existsSync(join(SRC, NAME)))("corrective countdown migration on
   });
 });
 
-it("aborts before writing anything when the ten tracks are missing", async () => {
+it.skipIf(!existsSync(join(SRC, NAME)))("aborts before writing anything when the ten tracks are missing", async () => {
   const db = await freshDb(); // schema only, no owner data
   await expect(db.exec(readFileSync(join(SRC, NAME, "migration.sql"), "utf8"))).rejects.toThrow(/not all present/);
   expect((await db.query<{ n: number }>("select count(*)::int n from prose")).rows[0].n).toBe(0);
