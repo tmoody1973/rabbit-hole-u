@@ -28,6 +28,7 @@ import { PaToast } from "./panels/PaToast";
 import { PairChip, TrailMarkers } from "./scene/Trails";
 import { lensScene, trailPlan } from "./state/lens";
 import { useSheet } from "./panels/useSheet";
+import { BuildingList } from "./panels/BuildingList";
 
 const DIM_FOR_VISITORS: BuildingId[] = ["lecture_hall", "trophy_case"]; // need the owner's accounts (C3)
 const LANDING_TOWER_MS = 24 * 3600 * 1000;
@@ -62,6 +63,7 @@ function CampusApp() {
   const selected = useApp((s) => s.selected);
   const trail = useApp((s) => s.trail);
   const phone = useSheet();
+  const [lensSlot, setLensSlot] = useState<HTMLElement | null>(null); // where the Lens control sits on a phone: in the home sheet
   const data = campus.status === "data" ? campus.data : undefined;
   const plan = useMemo(() => {
     const stops = trail ? data?.trails?.[trail] : undefined;
@@ -104,8 +106,8 @@ function CampusApp() {
           <span className="max-md:hidden">Enroll with your GitHub username</span>
         </button>
       </CampusHeader>
-      {visitor && name && view === "orbit" && (
-        <div className="pointer-events-none fixed top-24 left-6 z-10 max-h-[60vh] max-w-sm overflow-y-auto max-md:left-3">
+      {visitor && name && view === "orbit" && !phone && (
+        <div className="pointer-events-none fixed top-24 left-6 z-10 max-h-[60vh] max-w-sm overflow-y-auto">
           <VisitorCard data={data} campusId={campusId} name={name} />
         </div>
       )}
@@ -114,16 +116,22 @@ function CampusApp() {
           <TourCard />
         </div>
       )}
-      {/* Phone: the strip and the tour sit in a sheet at the bottom; an open panel covers it. */}
-      {view === "orbit" && !selected && (
-        <div className="pointer-events-auto fixed inset-x-0 bottom-0 z-10 grid gap-3 rounded-t-3xl border-2 border-b-0 border-ink bg-paper px-4 pt-3 pb-4 shadow-xl md:hidden">
+      {/* Phone: the strip, the building list, the lens and the tour sit in a sheet at the bottom; an open panel replaces it. */}
+      {view === "orbit" && !selected && phone && (
+        <div
+          data-sheet-home
+          className="pointer-events-auto fixed inset-x-0 bottom-0 z-10 grid max-h-[62dvh] gap-3 overflow-y-auto rounded-t-3xl border-2 border-b-0 border-ink bg-paper px-4 pt-3 pb-[max(1rem,var(--sab))] shadow-xl"
+        >
           <StatusStrip counts={stats} className="-mx-1 overflow-x-auto px-1 pb-1" />
+          {visitor && name && <VisitorCard data={data} campusId={campusId} name={name} />}
+          <BuildingList counts={stats} />
+          <div ref={setLensSlot} />
           <TimeScrubber inline />
           <PairChip pairs={data?.pairs} inline />
           <TourCard compact />
         </div>
       )}
-      {view !== "first" && <LensControl data={data} />}
+      {view !== "first" && <LensControl data={data} slot={phone ? lensSlot : undefined} />}
       {!phone && view !== "first" && <TimeScrubber />}
       <PairChip pairs={data?.pairs} />
       <PaToast data={data} />
@@ -140,7 +148,8 @@ function CampusApp() {
       {aboutOpen && <AboutPanel onClose={() => setAboutOpen(false)} migrationCount={campus.status === "data" ? campus.data.migrations?.count : undefined} restoreFocus={() => aboutLink.current} />}
       <MiniPlayer />
       <VoicePageCard />
-      <OnAirButton />
+      {/* Desktop only: on a phone it lives in the Station panel's Studio A room, clear of the sheet and the player. */}
+      <OnAirButton className="max-md:hidden" />
       <ToastHost />
     </>
   );

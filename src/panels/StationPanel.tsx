@@ -14,6 +14,8 @@ import { WrappedCard } from "../station/WrappedCard";
 import { useCountdownRequest } from "../station/countdownSignal";
 import { requestCountdown } from "../station/countdownSignal";
 import { RequestBox } from "../station/RequestBox";
+import { OnAirButton } from "../station/OnAirButton";
+import { useSheet } from "./useSheet";
 import { SpotifyEmbed } from "../station/SpotifyEmbed";
 import { TryAsking } from "../station/TryAsking";
 import { groupByShow, isSource, showDate, spotifyEpisodeId } from "../station/stationData";
@@ -49,6 +51,7 @@ const Chip = ({ children }: { children: ReactNode }) => (
 
 export function StationPanel({ data, onClose }: { data: CampusPayload; onClose: () => void }) {
   const campusId = useApp((s) => s.campus.id);
+  const sheet = useSheet();
   const [openRoom, setOpenRoom] = useState<RoomId | null>("a");
   const [requests, setRequests] = useState(data.requests);
   const [pending, setPending] = useState<{ q: string; n: number } | null>(null);
@@ -68,6 +71,7 @@ export function StationPanel({ data, onClose }: { data: CampusPayload; onClose: 
   const body: Record<RoomId, ReactNode> = {
     a: (
       <div className="grid gap-4">
+        {sheet && <OnAirButton placement="inline" className="items-start" />}
         <TryAsking onAsk={(q) => setPending((p) => ({ q, n: (p?.n ?? 0) + 1 }))} onCountdown={requestCountdown} />
         <RequestBox onAnswered={refresh} pending={pending} />
         <RequestLists requests={requests} />

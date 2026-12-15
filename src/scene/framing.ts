@@ -76,7 +76,7 @@ export const nearFor = (distance: number, current: number) => (distance < 30 ? 3
 export const DISTANCE: [number, number] = [20, 90];
 const HOME_POLAR = (50 * Math.PI) / 180;
 const FOV_LANDSCAPE = 36;
-const FOV_PORTRAIT: [number, number] = [60, 92];
+const FOV_PORTRAIT: [number, number] = [50, 62];
 /** Fraction of half the screen the framed points may use; the rest is margin for the header and tilt-shift blur. */
 const FILL = 0.9;
 
@@ -95,9 +95,11 @@ function buildingPoints(id: BuildingId): V3[] {
 const SIX: BuildingId[] = ["workshop", "library", "lecture_hall", "trophy_case", "station", "registrar"];
 const gatePoints = (): V3[] => [[GATE.pos[0], 0, GATE.pos[1] - 3], [GATE.pos[0], 0, GATE.pos[1] + 3], [GATE.pos[0], 6, GATE.pos[1]]];
 
-/** What must be in frame: all six buildings, the bookstore, the gate, and on wide screens the tower beacon too. */
+/** What must be in frame: all six buildings, the bookstore, the gate, and on wide screens the tower beacon too. On a phone: the Library and the gate. */
 export function framePoints(portrait: boolean): V3[] {
-  const pts = [...SIX, "bookstore" as BuildingId].flatMap(buildingPoints).concat(gatePoints());
+  // A phone frames the Library and the plaza, as on the phone board. Fitting every building took an 84 degree lens, and
+  // they read as specks at 390 px; the rest is a drag away and in the building list.
+  const pts = portrait ? buildingPoints("library").concat(gatePoints()) : [...SIX, "bookstore" as BuildingId].flatMap(buildingPoints).concat(gatePoints());
   if (!portrait) pts.push([TOWER.pos[0], TOWER_TOP, TOWER.pos[1]]);
   return pts;
 }

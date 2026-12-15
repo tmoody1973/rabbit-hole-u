@@ -134,22 +134,29 @@ describe("PanelShell keyboard and layout (items 5, 10, 11)", () => {
     expect(getState().focused).toBe("library");
   });
 
-  it("phone width: bottom sheet with drag handle; swiping down past 80px closes it", () => {
+  it("phone width: a bottom sheet with peek, half and full; a drag settles on the nearest and only a pull below peek closes it", () => {
     setWidth(390, true);
     const onClose = vi.fn();
     render(<PanelShell title="Library" onClose={onClose}>x</PanelShell>);
     const dialog = screen.getByRole("dialog");
     expect(dialog.getAttribute("data-sheet")).toBe("true");
-    expect(dialog.className).toMatch(/h-\[60dvh\]/);
+    expect(dialog.getAttribute("data-snap")).toBe("half");
     expect(dialog.className).toMatch(/rounded-t-3xl/);
     const handle = dialog.querySelector("[data-sheet-handle]")!;
-    fireEvent.pointerDown(handle, { clientY: 400, pointerId: 1 });
-    fireEvent.pointerMove(handle, { clientY: 440, pointerId: 1 });
-    fireEvent.pointerUp(handle, { clientY: 440, pointerId: 1 });
-    expect(onClose).not.toHaveBeenCalled(); // 40px is not enough
-    fireEvent.pointerDown(handle, { clientY: 400, pointerId: 1 });
-    fireEvent.pointerMove(handle, { clientY: 520, pointerId: 1 });
-    fireEvent.pointerUp(handle, { clientY: 520, pointerId: 1 });
+    const drag = (dy: number) => {
+      fireEvent.pointerDown(handle, { clientY: 400, pointerId: 1 });
+      fireEvent.pointerMove(handle, { clientY: 400 + dy, pointerId: 1 });
+      fireEvent.pointerUp(handle, { clientY: 400 + dy, pointerId: 1 });
+    };
+    drag(40); // a small drag stays on half
+    expect(dialog.getAttribute("data-snap")).toBe("half");
+    drag(-300);
+    expect(dialog.getAttribute("data-snap")).toBe("full");
+    drag(500);
+    expect(dialog.getAttribute("data-snap")).toBe("peek");
+    expect(onClose).not.toHaveBeenCalled();
+    drag(200); // pulled below the peek strip
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
 });

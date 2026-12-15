@@ -1,4 +1,7 @@
 {
+ "requests": {"top": [], "last5": []},
+ "committee": [],
+ "countdown": [],
  "buildings": {
   "workshop": {
    "count": 14,

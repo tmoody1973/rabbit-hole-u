@@ -51,11 +51,13 @@ describe("homeFor (default framing per aspect)", () => {
     expect(h.distance).toBeGreaterThanOrEqual(DISTANCE[0]);
     expect(maxNdc(framePoints(false), h.target, h.distance, h.fov, aspect)).toBeLessThanOrEqual(0.9 + 1e-6);
   });
-  it.each([[390 / 844], [360 / 800], [430 / 932]])("phone %f: six buildings and the gate fit; the lens widens, distance stays at the X1 max", (aspect) => {
+  it.each([[390 / 844], [360 / 800], [430 / 932]])("phone %f: the Library and the gate fill the screen with a lens no wider than 65 degrees (buildings read at 390 px)", (aspect) => {
     const h = homeFor(aspect);
     expect(h.fits).toBe(true);
     expect(h.fov).toBeGreaterThan(36);
+    expect(h.fov).toBeLessThanOrEqual(65);
     expect(h.distance).toBeLessThanOrEqual(DISTANCE[1]);
+    expect(maxNdc(framePoints(true), h.target, h.distance, h.fov, aspect)).toBeLessThanOrEqual(0.9 + 1e-6);
   });
 });
 

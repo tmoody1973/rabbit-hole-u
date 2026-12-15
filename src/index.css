@@ -21,3 +21,28 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
+
+/* Phone pass (M9, M12). `--sab` is the home-indicator inset; sheets pad their bottom by it. */
+:root {
+  --sab: env(safe-area-inset-bottom, 0px);
+}
+@media (max-width: 767px) {
+  /* Every control is a 44 px target; text inputs use 16 px type so iOS Safari does not zoom on focus. */
+  button:not(.sr-only):not([hidden]),
+  [role="radio"],
+  [role="button"],
+  select,
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea {
+    min-height: 44px;
+  }
+  button:not(.sr-only),
+  [role="radio"] {
+    min-width: 44px;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { BuildingId } from "../shared/types";
 import type { CampusPayload } from "../shared/api";
 import { BUILDINGS } from "../scene/layout";
@@ -41,7 +42,7 @@ function announce(lens: Lens, data: CampusPayload): string {
 }
 
 /** Lens: Off, Course, Time (U6), with the Course and Time cards and a polite announcement of each change. */
-export function LensControl({ data }: { data: CampusPayload | undefined }) {
+export function LensControl({ data, slot }: { data: CampusPayload | undefined; slot?: HTMLElement | null }) {
   const lens = useApp((s) => s.lens);
   const phone = useSheet();
   const [said, setSaid] = useState("");
@@ -63,9 +64,8 @@ export function LensControl({ data }: { data: CampusPayload | undefined }) {
   }, [lens.kind, lens.kind === "course" ? lens.courseId : lens.kind === "time" ? lens.month : 0, data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => clearTimeout(timer.current), []);
   if (!data) return null;
-  return (
-    <>
-      <div role="group" aria-label="Lens" className="pointer-events-auto fixed z-10 flex items-center gap-1 rounded-full border-2 border-ink bg-paper px-2 py-1 max-md:top-3 max-md:right-3 md:top-20 md:right-6">
+  const groupEl = (
+    <div role="group" aria-label="Lens" className={`pointer-events-auto flex items-center gap-1 rounded-full border-2 border-ink bg-paper px-2 py-1 ${slot !== undefined ? "w-fit" : "fixed z-10 md:top-20 md:right-6"}`}>
         <span aria-hidden="true" className="px-2 text-xs font-bold tracking-wide text-slate uppercase max-md:hidden">Lens</span>
         {KINDS.map((k) => (
           <button
@@ -80,6 +80,10 @@ export function LensControl({ data }: { data: CampusPayload | undefined }) {
           </button>
         ))}
       </div>
+  );
+  return (
+    <>
+      {slot !== undefined ? (slot ? createPortal(groupEl, slot) : null) : groupEl}
       {lens.kind === "course" && <CourseCard data={data} courseId={lens.courseId} phone={phone} />}
       {lens.kind === "time" && <TimeCard data={data} month={lens.month} phone={phone} />}
       <p role="status" aria-live="polite" className="sr-only">{said}</p>
