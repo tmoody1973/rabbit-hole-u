@@ -13,6 +13,7 @@ vi.mock("../../src/scene/Campus", () => ({
 }));
 
 import { App } from "../../src/App";
+import { dimLabelFor } from "../../src/scene/layout";
 import { getState, resetStore, select } from "../../src/state/store";
 
 const json = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body });
@@ -22,16 +23,18 @@ const visitor = makeCampus({
   courses: [{ id: "c1", title: "T", credits: 3 }] as never,
 });
 let urls: string[] = [];
+let campusV1: () => Promise<ReturnType<typeof json>> | ReturnType<typeof json> = () => json(visitor);
 
 beforeEach(() => {
   urls = [];
+  campusV1 = () => json(visitor);
   campusProps.mockClear();
   resetStore();
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => {
     urls.push(`${init?.method ?? "GET"} ${u}`);
     if (u.startsWith("/api/campus?id=owner")) return json(owner);
-    if (u.startsWith("/api/campus?id=v_1")) return json(visitor);
+    if (u.startsWith("/api/campus?id=v_1")) return campusV1();
     if (u === "/api/enroll") return json({ campusId: "v_1", status: "enrolling" });
     if (u.startsWith("/api/enroll?u=")) return json({ status: "ready", step: "done" });
     return json({}, 404);
@@ -109,5 +112,50 @@ describe("landing (E2) and the visitor campus (C3)", () => {
     await waitFor(() => expect(lastCounts().lecture_hall).toBe(9));
     expect(getState().campus.id).toBe("owner");
     expect(screen.queryByText(/Class of 2026/)).toBeNull();
+  });
+});
+
+describe("never strand a visitor (review T29 important 1)", () => {
+  it("a visitor campus that has expired (404) says so, offers Back and Enroll, and no Retry that re-asks the dead id", async () => {
+    render(<App />);
+    campusV1 = () => json({ message: "That campus isn't on file." }, 404);
+    fireEvent.click(screen.getByRole("button", { name: "Enroll with your GitHub username" }));
+    fireEvent.change(screen.getByLabelText("GitHub username"), { target: { value: "ada" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enroll" }));
+    expect(await screen.findByText(/expired/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to Tarik's campus" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Enroll with your GitHub username" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to Tarik's campus" }));
+    await waitFor(() => expect(lastCounts().lecture_hall).toBe(9));
+  });
+  it("Back is there while the visitor campus is still loading, and after a plain failure (with Retry)", async () => {
+    render(<App />);
+    campusV1 = () => new Promise(() => {}); // never answers
+    fireEvent.click(screen.getByRole("button", { name: "Enroll with your GitHub username" }));
+    fireEvent.change(screen.getByLabelText("GitHub username"), { target: { value: "ada" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enroll" }));
+    expect(await screen.findByRole("button", { name: "Back to Tarik's campus" })).toBeTruthy();
+    cleanup();
+    resetStore();
+    render(<App />);
+    campusV1 = () => json({ message: "boom" }, 500);
+    fireEvent.click(screen.getByRole("button", { name: "Enroll with your GitHub username" }));
+    fireEvent.change(screen.getByLabelText("GitHub username"), { target: { value: "ada" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enroll" }));
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to Tarik's campus" })).toBeTruthy();
+  });
+});
+
+describe("map labels (review T29)", () => {
+  it("only the wings the spec dims for visitors are labelled 'not enrolled'; a Library with no stars is not", () => {
+    expect(dimLabelFor("lecture_hall", false)).toBe("not enrolled");
+    expect(dimLabelFor("trophy_case", false)).toBe("not enrolled");
+    expect(dimLabelFor("station", false)).toBe("not enrolled");
+    for (const id of ["library", "workshop", "registrar", "bookstore"] as const) expect(dimLabelFor(id, false)).toBeUndefined();
+  });
+  it("an unavailable campus labels every building 'unavailable'", () => {
+    expect(dimLabelFor("library", true)).toBe("unavailable");
   });
 });

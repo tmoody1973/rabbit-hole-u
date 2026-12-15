@@ -35,6 +35,7 @@ function CampusApp() {
   const { id: campusId, name } = useApp((s) => s.campus);
   const visitor = useIsVisitorCampus();
   const campus = useRequest(() => getCampus(campusId), [attempt, campusId]);
+  const expired = visitor && campus.status === "error" && campus.http === 404;
   // The tower is lit on landing: it is the "enroll here" signal.
   useEffect(() => lightTower(LANDING_TOWER_MS), []);
   const counts =
@@ -53,10 +54,17 @@ function CampusApp() {
       </div>
       {campus.status === "error" && (
         <div role="alert" className="fixed bottom-20 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full bg-ink px-5 py-2 text-sm text-paper shadow-lg">
-          <span>Couldn&apos;t load the campus.</span>
-          <Button size="sm" variant="secondary" onPress={() => setAttempt((n) => n + 1)}>
-            Retry
-          </Button>
+          {expired ? (
+            // A visitor campus that is gone (7-day expiry or the sweep) never comes back: no Retry, enroll again or go back.
+            <span>That campus has expired. Enroll again, or go back to Tarik&apos;s campus.</span>
+          ) : (
+            <>
+              <span>Couldn&apos;t load the campus.</span>
+              <Button size="sm" variant="secondary" onPress={() => setAttempt((n) => n + 1)}>
+                Retry
+              </Button>
+            </>
+          )}
         </div>
       )}
       <HoverCard info={campus.status === "data" ? campus.data.buildings : undefined} />
@@ -65,12 +73,10 @@ function CampusApp() {
         <button ref={aboutLink} aria-haspopup="dialog" aria-expanded={aboutOpen} aria-controls={aboutOpen ? "rhu-about" : undefined} className="pointer-events-auto mt-2 underline" onClick={() => setAboutOpen(true)}>
           About
         </button>
-        {visitor && name && campus.status === "data" && <VisitorCard data={campus.data} campusId={campusId} name={name} />}
-        {!visitor && (
-          <button className="pointer-events-auto mt-3 block rounded-full bg-ink px-5 py-3 font-bold text-paper" onClick={() => { select(null); setEnrollOpen(true); }}>
-            Enroll with your GitHub username
-          </button>
-        )}
+        {visitor && name && <VisitorCard data={campus.status === "data" ? campus.data : undefined} campusId={campusId} name={name} />}
+        <button className="pointer-events-auto mt-3 block rounded-full bg-ink px-5 py-3 font-bold text-paper" onClick={() => { select(null); setEnrollOpen(true); }}>
+          Enroll with your GitHub username
+        </button>
       </main>
       <ViewSwitcher />
       <TouchStick />

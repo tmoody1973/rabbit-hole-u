@@ -125,3 +125,12 @@ export function growthStep(counts: Record<BuildingId, number>, b: BuildingId): S
   const rank = SIX.filter((o) => (counts[o] ?? 0) < (counts[b] ?? 0)).length;
   return rank < 2 ? 0 : rank < 4 ? 1 : 2;
 }
+
+/** The wings the spec dims on a visitor campus because they need the owner's accounts (C3): lecture hall, trophy case, studios. */
+const NOT_ENROLLED: ReadonlySet<BuildingId> = new Set<BuildingId>(["lecture_hall", "trophy_case", "station"]);
+/**
+ * The line under a dim building. Only those wings say "not enrolled": a Library with no stars is just empty, and
+ * saying a visitor isn't enrolled there would be wrong. A failed load labels everything "unavailable".
+ */
+export const dimLabelFor = (id: BuildingId, unavailable: boolean): string | undefined =>
+  unavailable ? "unavailable" : NOT_ENROLLED.has(id) ? "not enrolled" : undefined;

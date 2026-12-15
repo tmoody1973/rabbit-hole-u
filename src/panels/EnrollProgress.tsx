@@ -4,27 +4,32 @@ import { enrollStatus, type EnrollStatus } from "../shared/api";
 import { STEPS, failureMessage, stepStates } from "../shared/enroll";
 
 const POLL_MS = 2000;
+/** A healthy run takes about a minute (E1); past this the dialog stops asking and lets the user leave. */
+export const POLL_CEILING_MS = 3 * 60 * 1000;
+const STILL_WORKING = "Still working — you can close this and come back.";
 type View =
   | { kind: "running"; step: EnrollStatus["step"]; queuedUntil?: number }
-  | { kind: "stopped"; message: string; retry: boolean };
+  | { kind: "stopped"; message: string; retry: boolean; close?: boolean };
 
 /**
  * Polls GET /api/enroll?u= and shows the four steps as the server finishes them (E2). A queued campus says when it
  * starts and asks again then. Fails clearly: unknown user and no 2026 activity (E3) each get their own words.
  * `retry` enrolls the same name again (a stopped run), `again` goes back to the box.
  */
-export function EnrollProgress({ username, campusId, onReady, onRetry, onBack }: {
+export function EnrollProgress({ username, campusId, onReady, onRetry, onBack, onClose }: {
   username: string;
   campusId: string;
   onReady: (campusId: string) => void;
   onRetry: () => void;
   onBack: () => void;
+  onClose: () => void;
 }) {
   const [view, setView] = useState<View>({ kind: "running", step: "repos" });
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
     let live = true;
+    const t0 = Date.now();
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
       const r = await enrollStatus(username);
@@ -33,6 +38,7 @@ export function EnrollProgress({ username, campusId, onReady, onRetry, onBack }:
       const s = r.data;
       if (s.status === "ready") return onReady(campusId);
       if (s.status === "error") return setView({ kind: "stopped", message: failureMessage(s.error, username), retry: s.error !== "unknown_user" && s.error !== "no_2026_activity" });
+      if (Date.now() - t0 >= POLL_CEILING_MS) return setView({ kind: "stopped", message: STILL_WORKING, retry: true, close: true });
       const wait = s.status === "queued" ? Math.max(1, s.retryInSec ?? 5) * 1000 : POLL_MS;
       setNow(Date.now());
       setView({ kind: "running", step: s.step, queuedUntil: s.status === "queued" ? Date.now() + wait : undefined });
@@ -57,9 +63,12 @@ export function EnrollProgress({ username, campusId, onReady, onRetry, onBack }:
     return (
       <div className="grid gap-3">
         <p role="alert" className="font-bold text-red">{view.message}</p>
-        <Button onPress={view.retry ? onRetry : onBack} className="min-h-12 rounded-2xl bg-ink font-bold text-paper">
-          {view.retry ? "Try again" : "Try another name"}
-        </Button>
+        <div className="flex gap-3">
+          <Button onPress={view.retry ? onRetry : onBack} className="min-h-12 rounded-2xl bg-ink font-bold text-paper">
+            {view.retry ? "Try again" : "Try another name"}
+          </Button>
+          {view.close && <Button variant="secondary" onPress={onClose} className="min-h-12 rounded-2xl font-bold">Close</Button>}
+        </div>
       </div>
     );
   }

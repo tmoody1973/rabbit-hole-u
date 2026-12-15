@@ -24,6 +24,7 @@ export function EnrollDialog({ onClose, onEnrolled }: { onClose: () => void; onE
           onReady={(id) => onEnrolled(id, phase.username)}
           onRetry={() => void start(phase.username)}
           onBack={() => setPhase({ kind: "form", error: null })}
+          onClose={onClose}
         />
       ) : (
         <EnrollForm busy={phase.kind === "busy"} error={phase.kind === "form" ? phase.error : null} onSubmit={(u) => void start(u)} />

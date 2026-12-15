@@ -5,7 +5,7 @@ import { KeyboardControls } from "@react-three/drei";
 import { EffectComposer, SMAA, TiltShift2, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import type { BuildingId, CommitteeSeat } from "../shared/types";
-import { BUILDINGS, growthStep } from "./layout";
+import { BUILDINGS, dimLabelFor, growthStep } from "./layout";
 import { flyTo, getState, select, setHovered, setOutfit, setView, useApp, type Outfit, type ViewMode } from "../state/store";
 import { CameraRig, cameraStatus } from "./CameraRig";
 import { CardPlacer, screenRect } from "./CardPlacer";
@@ -109,7 +109,7 @@ export function Campus({ counts, unavailable = false, committee = [] }: CampusPr
             step={steps[id]}
             lit={lit}
             focused={focused === id}
-            dimLabel={unavailable ? "unavailable" : "not enrolled"}
+            dimLabel={dimLabelFor(id, unavailable)}
             onHover={(over) => {
               setHovered(over ? id : getState().hovered === id ? null : getState().hovered);
               document.body.style.cursor = over ? "pointer" : "";

@@ -171,14 +171,48 @@ describe("EnrollDialog", () => {
     expect(calls.filter((c) => c.body).length).toBe(2);
   });
 
-  it("shows the server's own message when the request is refused (400/429/502), without a token anywhere", async () => {
+  it("shows the server's own message when the request is refused (502 is what enroll.ts answers), without a token anywhere", async () => {
     vi.useFakeTimers();
-    server({ message: "The station is taking a lot of requests. Try again shortly." }, [], 429);
+    server({ message: "The registrar could not take your enrollment. Try again." }, [], 502);
     open();
     await submit("ada");
     await tick(0);
-    expect(screen.getByRole("alert").textContent).toMatch(/lot of requests/);
+    expect(screen.getByRole("alert").textContent).toMatch(/could not take your enrollment/);
     expect(calls.every((c) => !/token|authorization/i.test(c.url + (c.body ?? "")))).toBe(true);
+  });
+
+  it("stops polling after three minutes and says so, with Try again and Close", async () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    server({ campusId: "v_7", status: "enrolling" }, [{ status: "enrolling", step: "courses" }]);
+    render(<EnrollDialog onClose={onClose} onEnrolled={() => {}} />);
+    await submit("ada");
+    await tick(170_000);
+    expect(screen.queryByText(/Still working/)).toBeNull();
+    await tick(15_000);
+    expect(screen.getByRole("alert").textContent).toMatch(/Still working.+you can close this and come back/);
+    const polls = calls.length;
+    await tick(60_000);
+    expect(calls.length).toBe(polls); // really stopped
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await tick(0);
+    expect(calls.filter((c) => c.body).length).toBe(2);
+  });
+
+  it("closing the dialog mid-run stops the polling and the countdown (no timers left behind)", async () => {
+    vi.useFakeTimers();
+    server({ campusId: "v_8", status: "queued" }, [{ status: "queued", step: "repos", error: "queued", retryInSec: 5 }]);
+    const { unmount } = render(<EnrollDialog onClose={() => {}} onEnrolled={() => {}} />);
+    await submit("ada");
+    await tick(0);
+    expect(screen.getByText(/In line/)).toBeTruthy();
+    const before = calls.length;
+    unmount();
+    await tick(30_000);
+    expect(calls.length).toBe(before);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("a poll that cannot reach the server says so and offers a retry instead of spinning forever", async () => {
